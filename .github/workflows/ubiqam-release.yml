@@ -64,7 +64,7 @@ jobs:
         run: |
           ubiqam/package-mac.sh
           "build/GanttProject Ubiqam.app/Contents/MacOS/GanttProject" -version
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: installer-${{ matrix.platform }}
           path: build/ganttproject-ubiqam-*.dmg
@@ -89,7 +89,7 @@ jobs:
       - name: Build the MSI installer
         shell: cmd
         run: ubiqam\package-win.bat
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: installer-windows-amd64
           path: build/ganttproject-ubiqam-*.msi
@@ -115,7 +115,7 @@ jobs:
           sudo apt-get install -y fakeroot
           ubiqam/package-lin.sh
           dpkg-deb --info build/ganttproject-ubiqam-*.deb
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: installer-linux-amd64
           path: |
@@ -126,26 +126,45 @@ jobs:
   linux-check:
     needs: linux
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-24.04]
+        include:
+          # A server, without a desktop menu: the package installs anyway.
+          - os: ubuntu-22.04
+            desktop: false
+          # As on a desktop: the app is added to the applications menu.
+          - os: ubuntu-24.04
+            desktop: true
+          - os: ubuntu-latest
+            container: debian:12
+            desktop: true
+          - os: ubuntu-latest
+            container: debian:13
+            desktop: true
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: installer-linux-amd64
           path: dist
       - name: Install the Debian package and open a project with it
         run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb desktop-file-utils ./dist/ganttproject-ubiqam-*.deb
+          SUDO=$(command -v sudo || true)
+          $SUDO apt-get update
+          $SUDO apt-get install -y xvfb xauth desktop-file-utils xdg-utils
+          if ${{ matrix.desktop }}; then $SUDO mkdir -p /etc/xdg/menus; fi
+          $SUDO apt-get install -y ./dist/ganttproject-ubiqam-*.deb
           DESKTOP=$(dpkg -L ganttproject-ubiqam | grep '\.desktop$')
-          cat $DESKTOP
-          desktop-file-validate $DESKTOP
-          ls /usr/share/applications | grep ganttproject-ubiqam
+          cat "$DESKTOP"
+          desktop-file-validate "$DESKTOP"
+          MENU="find /usr/share/applications /usr/local/share/applications -name ganttproject-ubiqam*"
+          if ${{ matrix.desktop }}; then $MENU 2>/dev/null | grep .; fi
           ubiqam/smoke-test-lin.sh "/opt/ganttproject-ubiqam/bin/GanttProject Ubiqam"
-          sudo apt-get remove -y ganttproject-ubiqam
+          $SUDO apt-get remove -y ganttproject-ubiqam
           test ! -e /opt/ganttproject-ubiqam
+          if [ -n "$($MENU 2>/dev/null)" ]; then echo "::error::The menu entry was not removed"; exit 1; fi
       - name: Open a project with the app from the archive
         run: |
           mkdir archive
@@ -180,7 +199,7 @@ jobs:
           ./gradlew --no-daemon distbin
           python3 ubiqam/third_party.py ganttproject-builder/dist-bin dist
           cp ganttproject-builder/dist-bin/THIRD-PARTY-NOTICES.md dist/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sources
           path: dist/*
@@ -197,7 +216,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true

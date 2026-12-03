@@ -1,0 +1,16 @@
+#!/bin/sh
+# Copyright 2026 Ubiqam. Part of GanttProject Ubiqam, distributed under the GNU General Public License v3.
+#
+# Runs after the Debian package of GanttProject Ubiqam is installed: adds the app to the applications menu.
+# ubiqam/package-lin.sh gives it to jpackage, which puts its commands in place of DESKTOP_COMMANDS_INSTALL.
+# Unlike jpackage's own script, it lets the installation succeed on a system without a desktop menu.
+
+set -e
+
+if [ "$1" = configure ]; then
+  (
+DESKTOP_COMMANDS_INSTALL
+  ) || echo "GanttProject Ubiqam is installed in /opt/ganttproject-ubiqam, but it could not be added to the applications menu." >&2
+fi
+
+exit 0

@@ -105,6 +105,9 @@ for jar in "${APP}"/lib/app/lib/slf4j-api-2.0.17.jar "${APP}"/lib/app/lib/logbac
   [ -f "${jar}" ] || { echo "${jar} is missing: update the -classpath above" >&2; exit 1; }
 done
 
+# ubiqam/linux holds the package's control file and scripts, in place of jpackage's own: its dependencies are
+# the libraries the app uses, by names which exist on Debian and Ubuntu, old and new (jpackage would list every
+# library of the build system, by its names there); and it installs without a desktop menu too.
 echo "Building the Debian package"
 rm -f "${OUTPUT}"/${PACKAGE}_*.deb
 jpackage --type deb \
@@ -121,6 +124,8 @@ jpackage --type deb \
   --linux-shortcut \
   --linux-menu-group Office \
   --linux-app-category misc \
+  --resource-dir ubiqam/linux \
+  --verbose \
   --dest "${OUTPUT}"
 DEB="${OUTPUT}/${PACKAGE}-${VERSION}-amd64.deb"
 mv "${OUTPUT}"/${PACKAGE}_*.deb "${DEB}"

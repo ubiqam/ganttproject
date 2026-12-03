@@ -62,6 +62,7 @@ Added:
   all source code.
 - `ubiqam/package-mac.sh`, `ubiqam/package-win.bat`, `ubiqam/package-lin.sh`: installers of GanttProject
   Ubiqam, which install next to the official GanttProject.
+- `ubiqam/linux/`: the control file and scripts of the Debian package.
 - `ubiqam/smoke-test-lin.sh`: checks the Linux installers.
 - `ubiqam/third_party.py`: the list of the third-party libraries in the installers, and their source code.
 - `ubiqam/LIBERICA_VERSION`: the Java runtime included in the installers.
