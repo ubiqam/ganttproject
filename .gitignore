@@ -8,3 +8,6 @@ ganttproject-builder/dist-win
 ganttproject-builder/dist-bin
 ganttproject-builder/runtime
 **/*.css.map
+
+# GanttProject Ubiqam: a local folder for trials, never part of the repository
+/work/

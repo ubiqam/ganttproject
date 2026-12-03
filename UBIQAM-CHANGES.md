@@ -71,3 +71,4 @@ Added:
 Modified:
 - `build-bin/package-win.bat`: the name, vendor and update folders can be set by the build (unchanged by
   default).
+- `.gitignore`: ignores `work/`, a local folder for trials.
