@@ -81,16 +81,33 @@ A version is the official GanttProject version it is based on, followed by the n
 3.4.3400.1 is the first edition based on GanttProject 3.4.3400. The edition number keeps growing when the base
 changes. The installers show a shorter version, e.g. 3.4.1, because macOS and Windows allow only three numbers.
 
-## Source code, building and testing
+## For developers
 
-* `ubi-master` (the default branch) is GanttProject Ubiqam; `master` is a copy of the official GanttProject.
-* The changes made to GanttProject are listed in [UBIQAM-CHANGES.md](UBIQAM-CHANGES.md).
-* Build and run: as for GanttProject (below), with a JDK 21 that includes JavaFX, e.g. Liberica JDK Full.
-* Tests: `./gradlew build` runs all tests; they also run on Linux, Windows and macOS for every change to
-  `ubi-master`. [TESTING.md](TESTING.md) lists what to check by hand before a release.
-* Releases: pushing a tag `ubiqam-<version>`, matching `ganttproject-builder/VERSION`, builds the installers
-  and publishes them with the source code, after all tests have passed. Running the "Ubiqam release" workflow
-  by hand builds and checks everything without publishing.
+You need [Git](https://git-scm.com) and a JDK 21 that includes JavaFX, such as
+[Liberica JDK 21 Full](https://bell-sw.com/pages/downloads/) (the releases are built with the version named in
+`ubiqam/LIBERICA_VERSION`). You don't need to install Gradle: `./gradlew` downloads the right version. These
+steps replace "Check out, build and run" in the official README below, which is about the official repository.
+
+1. Clone the repository with its translations (a submodule):
+   `git clone --recurse-submodules https://github.com/ubiqam/ganttproject.git`
+   (in a clone made without them: `git submodule update --init`).
+2. Build the app and run all the tests: `./gradlew build`
+3. Start the app: `./gradlew runApp`
+4. To edit the code, open the folder in [IntelliJ IDEA](https://www.jetbrains.com/idea/), which imports the Gradle
+   project, and choose the JDK above as the project's JDK. VS Code with the Extension Pack for Java works too, but
+   it has little support for Kotlin, in which much of GanttProject (and the part-time resources) is written.
+
+Branches: `ubi-master` (the default branch) is GanttProject Ubiqam; `master` is a copy of the official
+GanttProject.
+
+To make a change, create a branch from `ubi-master`, check that `./gradlew build` passes, and open a pull request
+against `ubi-master`; the tests then run on Linux, Windows and macOS. As the GPL requires, each file you change
+says so in its header ("Modified by Ubiqam in <year> (GanttProject Ubiqam edition): <what>"), and [UBIQAM-CHANGES.md](UBIQAM-CHANGES.md) lists
+every change. [TESTING.md](TESTING.md) lists what to check by hand before a release.
+
+Releases are made by pushing a tag `ubiqam-<version>`, matching `ganttproject-builder/VERSION`: the installers
+are built and published with the source code, after all tests have passed. Running the "Ubiqam release" workflow
+by hand builds and checks everything without publishing.
 
 ## License
 
