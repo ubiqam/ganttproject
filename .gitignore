@@ -13,3 +13,5 @@ ganttproject-builder/runtime
 /work/
 # GanttProject Ubiqam: folder settings of the macOS Finder
 .DS_Store
+# GanttProject Ubiqam: where VS Code (Java extension) compiles each module
+/*/bin/

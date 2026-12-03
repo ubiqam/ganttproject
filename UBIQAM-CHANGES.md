@@ -71,4 +71,6 @@ Added:
 Modified:
 - `build-bin/package-win.bat`: the name, vendor and update folders can be set by the build (unchanged by
   default).
-- `.gitignore`: ignores `work/`, a local folder for trials, and the `.DS_Store` files of the macOS Finder.
+- `.gitignore`: ignores `work/`, a local folder for trials, the `.DS_Store` files of the macOS Finder, and the
+  `bin/` folders where VS Code compiles each module.
+- `.gitmodules`: files which the build or VS Code adds in the translations submodule are not shown as changes.
