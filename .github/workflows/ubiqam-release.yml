@@ -60,10 +60,33 @@ jobs:
         run: ./gradlew --no-daemon distbin
       - name: List the third-party libraries
         run: python3 ubiqam/third_party.py ganttproject-builder/dist-bin build/third-party
+      - name: Install dmgbuild, which makes the disk image
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dmgbuild"
+          "$RUNNER_TEMP/dmgbuild/bin/pip" install --quiet dmgbuild==2.0.0
+          echo "DMGBUILD=$RUNNER_TEMP/dmgbuild/bin/dmgbuild" >> "$GITHUB_ENV"
       - name: Build GanttProject Ubiqam.app and its disk image
         run: |
           ubiqam/package-mac.sh
           "build/GanttProject Ubiqam.app/Contents/MacOS/GanttProject" -version
+      - name: Check the disk image's content and layout
+        run: |
+          MNT="$RUNNER_TEMP/dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$MNT" build/ganttproject-ubiqam-*.dmg
+          ls -la "$MNT"
+          test -d "$MNT/GanttProject Ubiqam.app"
+          test -L "$MNT/Applications"
+          test -f "$MNT/LICENSE.txt"
+          test -f "$MNT/HouseBuildingSample.gan"
+          "$RUNNER_TEMP/dmgbuild/bin/python" - "$MNT/.DS_Store" <<'EOF'
+          import sys
+          from ds_store import DSStore
+          with DSStore.open(sys.argv[1], "r") as store:
+              places = {e.filename: e.value for e in store if e.code == b"Iloc"}
+          print(places)
+          assert set(places) >= {"GanttProject Ubiqam.app", "Applications", "HouseBuildingSample.gan", "LICENSE.txt"}
+          EOF
+          hdiutil detach "$MNT"
       - uses: actions/upload-artifact@v7
         with:
           name: installer-${{ matrix.platform }}

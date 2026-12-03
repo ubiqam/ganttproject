@@ -27,7 +27,8 @@
 # plugins into it after jpackage has signed it.
 #
 # Usage: ubiqam/package-mac.sh [output dir] [dist-bin dir]
-# Needs jlink and jpackage of a JDK 21 with JavaFX (Liberica Full) on PATH, like build-bin/package-mac.sh.
+# Needs jlink and jpackage of a JDK 21 with JavaFX (Liberica Full) on PATH, like build-bin/package-mac.sh, and
+# dmgbuild (https://github.com/dmgbuild/dmgbuild), on PATH or named by the variable DMGBUILD.
 
 set -e
 
@@ -92,7 +93,8 @@ codesign --force --deep --sign - "${APP}"
 codesign --verify --deep --strict "${APP}"
 echo "Built ${APP} (${VERSION}, technical version ${APP_VERSION})"
 
-# Disk image: the app, a link to Applications, the license and the sample project.
+# Disk image, made like the official one with dmgbuild (layout in ubiqam/dmgbuild.py): a small window with the
+# app, an arrow and the Applications folder, and the sample project and the license.
 case "$(uname -m)" in
   arm64) ARCH=silicon ;;
   *) ARCH=intel ;;
@@ -101,10 +103,9 @@ DMG="${OUTPUT}/ganttproject-ubiqam-${VERSION}-${ARCH}.dmg"
 STAGE="${OUTPUT}/dmg-stage"
 rm -rf "${STAGE}" "${DMG}"
 mkdir -p "${STAGE}"
-cp -R "${APP}" "${STAGE}/"
-ln -s /Applications "${STAGE}/Applications"
 cp ganttproject-builder/LICENSE "${STAGE}/LICENSE.txt"
-cp ganttproject-builder/HouseBuildingSample.gan "${STAGE}/"
-hdiutil create -volname "${NAME} ${VERSION}" -srcfolder "${STAGE}" -format UDZO -ov "${DMG}"
+"${DMGBUILD:-dmgbuild}" -s ubiqam/dmgbuild.py -D app="${APP}" \
+  -D sample=ganttproject-builder/HouseBuildingSample.gan -D license="${STAGE}/LICENSE.txt" \
+  "${NAME} ${VERSION}" "${DMG}"
 rm -rf "${STAGE}"
 echo "Built ${DMG}"

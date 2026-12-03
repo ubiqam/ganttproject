@@ -6,6 +6,19 @@ Modifications Copyright (C) 2026 Ubiqam, under the same license as GanttProject 
 
 Base: official GanttProject 3.4.3400 (tag `ganttproject-3.4.3400`, commit 1ab8fd8e).
 
+## 2026-12 — GanttProject Ubiqam 3.4.3400.3
+
+The app itself is unchanged; the macOS disk image now opens as a small window with the app, an arrow and the
+Applications folder, as the official one does.
+
+Added:
+- `ubiqam/dmgbuild.py`: the layout of the macOS disk image, for dmgbuild.
+
+Modified:
+- `ubiqam/package-mac.sh`: makes the disk image with dmgbuild.
+- `.github/workflows/ubiqam-release.yml`: installs dmgbuild, and checks the disk image's content and layout.
+- `ganttproject-builder/VERSION`: 3.4.3400.3.
+
 ## 2026-12 — GanttProject Ubiqam 3.4.3400.2
 
 No change to the app itself; changes to the repository:
