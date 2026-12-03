@@ -1,6 +1,7 @@
 /*
 GanttProject is an opensource project management tool.
 Copyright (C) 2005-2011 Dmitry Barashev, GanttProject team
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources; no automatic update check.
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -28,12 +29,12 @@ import biz.ganttproject.core.option.*;
 import biz.ganttproject.core.table.ColumnList;
 import biz.ganttproject.core.time.TimeUnitStack;
 import biz.ganttproject.core.time.impl.GPTimeUnitStack;
+import biz.ganttproject.customproperty.CustomPropertyDefinition;
 import biz.ganttproject.customproperty.CustomPropertyManager;
 import biz.ganttproject.ganttview.*;
 import biz.ganttproject.lib.fx.SimpleTreeCollapseView;
 import biz.ganttproject.lib.fx.TreeCollapseView;
 import biz.ganttproject.lib.fx.TreeTableCellsKt;
-import biz.ganttproject.platform.UpdateKt;
 import biz.ganttproject.task.TaskActions;
 import com.bardsoftware.eclipsito.update.Updater;
 import com.google.common.base.Suppliers;
@@ -251,11 +252,38 @@ abstract class GanttProjectBase implements IGanttProject, UIFacade {
     myProjectImpl = new GanttProjectImpl(myTaskManager, databaseProxy, myCalendar);
     addProjectEventListener(databaseProxy.createProjectEventListener());
     myTaskManager.addTaskListener(databaseProxy.createTaskEventListener());
+    // Part-time resources: task duration = work / combined pace of the assigned people.
+    var partTimeScheduler = new PartTimeScheduler(myTaskManager, myProjectImpl.getHumanResourceManager());
+    addProjectEventListener(partTimeScheduler.createProjectEventListener());
     myTaskManager.getCustomPropertyManager().addListener(databaseProxy.createTaskCustomPropertyListener());
     var viewPane = new ViewPane(getProject());
 
     myNotificationManager = new NotificationManagerImpl();
     myUIFacade = new UIFacadeImpl(stage, myNotificationManager, getProject(), this);
+    // Columns created when a project is upgraded to the part-time format are shown in the tables.
+    partTimeScheduler.setUi(new PartTimeScheduler.Ui() {
+      @Override
+      public void showColumns(@NotNull java.util.List<? extends CustomPropertyDefinition> taskColumns,
+                              @NotNull java.util.List<? extends CustomPropertyDefinition> resourceColumns) {
+        javafx.application.Platform.runLater(() -> {
+          try {
+            taskColumns.forEach(def -> myUIFacade.getTaskColumnList().add(def.getId(), -1, -1));
+            resourceColumns.forEach(def -> myUIFacade.getResourceColumnList().add(def.getId(), -1, -1));
+          } catch (Exception e) {
+            GPLogger.log(e);
+          }
+        });
+      }
+
+      @Override
+      public void projectChangedOnOpen() {
+        // Opening a file clears its "modified" mark right after the open event, so it is set a little later:
+        // the upgraded project is then saved (with its format flag) or the user is asked to save it.
+        javax.swing.Timer timer = new javax.swing.Timer(1500, e -> setModified());
+        timer.setRepeats(false);
+        timer.start();
+      }
+    });
 
     GPLogger.setUIFacade(myUIFacade);
     var newTaskActor = new NewTaskActor<Task>();
@@ -550,11 +578,11 @@ abstract class GanttProjectBase implements IGanttProject, UIFacade {
     myUpdater = updater;
   }
 
-  /** Fetches the available updates and shows the update dialog if there are any. */
+  /**
+   * Ubiqam edition: no update check. Official updates can't be applied to this edition, so the
+   * "updates are available" dialog would only offer something that doesn't work here.
+   */
   public void checkAvailableUpdates() {
-    if (myUpdater != null) {
-      UpdateKt.checkAvailableUpdates(myUpdater, getUIFacade());
-    }
   }
 
   protected Updater getUpdater() {

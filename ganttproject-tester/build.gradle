@@ -53,6 +53,9 @@ test {
         logger.lifecycle("Running: $descriptor")
     }
     jvmArgs += ["-Dorg.jooq.no-logo=true"]
+    // Ubiqam edition: the same results on every machine. Some calendar tests depend on the time zone
+    // (e.g. they fail in Israel time), and GitHub's test machines run in UTC.
+    jvmArgs += ["-Duser.timezone=UTC"]
 }
 compileKotlin {
     kotlinOptions {

@@ -1,5 +1,6 @@
 /*
 Copyright 2025 Dmitry Barashev, BarD Software s.r.o
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources.
 
 This file is part of GanttProject, an open-source project management tool.
 
@@ -44,7 +45,9 @@ class TaskPropertiesController(private val task: Task, roleManager: RoleManager,
   }
 
   val resourcesPanel by lazy {
-    TaskResourcesPanel(task,  resourceManager, roleManager)
+    TaskResourcesPanel(task,  resourceManager, roleManager).also { panel ->
+      panel.onAssignmentsChanged = { mainPropertiesPanel.setAssignments(panel.editedAssignments) }
+    }
   }
 
   val customPropertiesPanel by lazy {
@@ -59,7 +62,7 @@ class TaskPropertiesController(private val task: Task, roleManager: RoleManager,
     task.createMutator().also { mutator ->
       mainPropertiesPanel.save(mutator)
       customPropertiesPanel.save {
-        mutator.setCustomProperties(it)
+        mutator.setCustomProperties(mainPropertiesPanel.withPartTimeValues(it))
       }
       predecessorsPanel.commit()
       resourcesPanel.commit(mutator)

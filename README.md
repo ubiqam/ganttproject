@@ -1,5 +1,97 @@
-GanttProject
-============
+# GanttProject Ubiqam
+
+GanttProject Ubiqam is a modified version of [GanttProject](https://github.com/bardsoftware/ganttproject), the free
+project management app, made by Ubiqam. It adds **part-time resources**: people who work only part of the time,
+and tasks whose length follows from the amount of work and from the people assigned to them.
+
+> This is **not** an official GanttProject release, and it is not endorsed by BarD Software or the GanttProject
+> team. For the official app, go to [ganttproject.biz](https://www.ganttproject.biz). Please report problems with
+> this edition [here](https://github.com/ubiqam/ganttproject/issues), not to the GanttProject team.
+
+## Part-time resources
+
+* Each person has an **Availability %**: the share of a full-time person they work (10–100).
+* Each task has **Work (days)**: how many days one full-time person would need for it.
+* A task's **duration** is calculated: Duration = Work ÷ pace, rounded up to whole days, where the pace is the sum
+  of Availability % × load % ÷ 100 over the people assigned to the task (100 if nobody is assigned).
+  For example, 10 days of work for one person at 50% availability and 100% load takes 20 days.
+* Availability and load must be between 10% and 100%.
+* Milestones, summary tasks and completed tasks keep their dates.
+
+The values are kept in custom columns, so project files stay compatible with the official GanttProject. When
+GanttProject Ubiqam opens a file, it keeps every date as it is: it sets each task's work from its current
+duration, and it updates the work of tasks that were changed in the official app. When a file was changed this
+way, it asks you to save it.
+
+## Install
+
+Download the installer from the [latest release](https://github.com/ubiqam/ganttproject/releases/latest).
+GanttProject Ubiqam installs next to the official GanttProject, if you have it, and uses the same settings.
+It doesn't download official GanttProject updates: new versions of this edition are published on the
+releases page.
+
+The installers are not signed with a paid Apple or Microsoft certificate, so your computer warns you the first
+time you open them.
+
+### Windows
+
+1. Download `ganttproject-ubiqam-<version>.msi` and open it.
+2. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
+3. Follow the installer. It installs for your user only and doesn't need administrator rights.
+
+If Smart App Control is on (Windows 11), Windows blocks unsigned apps and doesn't offer "Run anyway".
+
+### macOS
+
+1. Download the disk image for your Mac: `…-silicon.dmg` for Apple silicon (M1 and later), `…-intel.dmg` for an
+   Intel Mac. (Apple menu → About This Mac tells which one you have.)
+2. Open it and drag **GanttProject Ubiqam** to **Applications**.
+3. Open GanttProject Ubiqam from Applications. macOS says it can't verify the app: click **Done**.
+4. Open **System Settings → Privacy & Security**, scroll down to "GanttProject Ubiqam was blocked", click
+   **Open Anyway** and confirm with your password.
+
+You only need to do this once. Alternatively, in Terminal:
+`xattr -dr com.apple.quarantine "/Applications/GanttProject Ubiqam.app"`
+
+### Linux
+
+There is no installer for Linux. You can build the app from source, as described below.
+
+## Versions
+
+A version is the official GanttProject version it is based on, followed by the number of the edition, e.g.
+3.4.3400.1 is the first edition based on GanttProject 3.4.3400. The edition number keeps growing when the base
+changes. The installers show a shorter version, e.g. 3.4.1, because macOS and Windows allow only three numbers.
+
+## Source code, building and testing
+
+* `ubi-master` (the default branch) is GanttProject Ubiqam; `master` is a copy of the official GanttProject.
+* The changes made to GanttProject are listed in [UBIQAM-CHANGES.md](UBIQAM-CHANGES.md).
+* Build and run: as for GanttProject (below), with a JDK 21 that includes JavaFX, e.g. Liberica JDK Full.
+* Tests: `./gradlew build` runs all tests; they also run on Linux, Windows and macOS for every change to
+  `ubi-master`. [TESTING.md](TESTING.md) lists what to check by hand before a release.
+* Releases: pushing a tag `ubiqam-<version>`, matching `ganttproject-builder/VERSION`, builds the installers
+  and publishes them with the source code, after all tests have passed.
+
+## License
+
+GanttProject Ubiqam is free software, under the same license as GanttProject: the
+[GNU General Public License v3](LICENSE) or later. It comes with ABSOLUTELY NO WARRANTY.
+
+Every release also publishes the complete source code of the version, the source code of the third-party
+libraries included in the installers (listed in THIRD-PARTY-NOTICES.md, which comes with the app), and the
+source code of the included Java runtime (BellSoft Liberica JDK Full, GPL v2 with the Classpath Exception).
+
+### Trademarks
+
+GanttProject is the name of the official project by BarD Software; it is used here only to say what this
+edition is based on. The Ubiqam name and logo belong to Ubiqam. As allowed by section 7(e) of the GNU GPL v3,
+the license of this edition grants no rights to use the Ubiqam name or logo: if you distribute a modified version,
+remove them from it.
+
+---
+
+# The official GanttProject
 
 GanttProject is a free project management app for desktops. It comes with:
 

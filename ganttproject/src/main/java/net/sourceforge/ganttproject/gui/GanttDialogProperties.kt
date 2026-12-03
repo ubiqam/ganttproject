@@ -1,6 +1,7 @@
 /*
 GanttProject is an opensource project management tool.
 Copyright (C) 2011 GanttProject Team
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (recalculation on OK).
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -25,6 +26,7 @@ import net.sourceforge.ganttproject.IGanttProject
 import net.sourceforge.ganttproject.action.CancelAction
 import net.sourceforge.ganttproject.action.OkAction
 import net.sourceforge.ganttproject.gui.taskproperties.TaskPropertiesController
+import net.sourceforge.ganttproject.task.PartTimeScheduler
 import net.sourceforge.ganttproject.language.GanttLanguage
 import net.sourceforge.ganttproject.task.dependency.TaskDependencyException
 import java.text.MessageFormat
@@ -38,6 +40,8 @@ class GanttDialogProperties(private val tasks: Array<GanttTask?>) {
             uiFacade.getUndoManager().undoableEdit(language.getText("properties.changed"), Runnable {
                 val mutator = taskPropertiesController.save()
                 mutator.commit()
+                // Part-time resources (Ubiqam edition): recalculate now, as a part of this undoable edit.
+                PartTimeScheduler.of(tasks[0]!!.manager)?.flushNow()
                 try {
                     project.taskManager.getAlgorithmCollection().recalculateTaskScheduleAlgorithm.run()
                 } catch (e: TaskDependencyException) {

@@ -1,5 +1,6 @@
 /*
 Copyright 2020 BarD Software s.r.o
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): notice of the modified version and where its source is.
 
 This file is part of GanttProject, an open-source project management tool.
 
@@ -73,6 +74,8 @@ fun showAboutDialog() {
             |  
             |${RootLocalizer.formatText("about.summary")}
             |
+            |$UBIQAM_EDITION_NOTICE
+            |
             |# ${RootLocalizer.formatText("license")}
             |  
             |${RootLocalizer.formatText("about.license")}              
@@ -95,6 +98,16 @@ fun showAboutDialog() {
     bodyBuilder.add(Label(
         RootLocalizer.formatText("about.copyright", LocalDateTime.now().year.toString())
     ))
+    bodyBuilder.add(Label(UBIQAM_COPYRIGHT))
     dialogApi.setContent(bodyBuilder.vbox)
   }
 }
+
+// GanttProject Ubiqam edition: the notices which the GNU GPL v3 (section 5) requires from a modified version.
+// They are in English only, because the translations are those of the official GanttProject.
+private const val UBIQAM_EDITION_NOTICE =
+  "This is **GanttProject Ubiqam**, a modified version of GanttProject made by Ubiqam in 2026. " +
+  "It is not an official GanttProject release and is not endorsed by BarD Software or the GanttProject team. " +
+  "It adds part-time resources. Its source code is at " +
+  "[github.com/ubiqam/ganttproject](https://github.com/ubiqam/ganttproject), under the same license."
+private const val UBIQAM_COPYRIGHT = "Modifications Copyright (C) 2026 Ubiqam"

@@ -1,0 +1,71 @@
+# Changes made by Ubiqam
+
+GanttProject Ubiqam is a modified version of GanttProject. As the GNU General Public License v3 (section 5)
+requires, this file lists what Ubiqam changed and when. Each modified source file also says so in its header.
+Modifications Copyright (C) 2026 Ubiqam, under the same license as GanttProject (GPL v3 or later).
+
+Base: official GanttProject 3.4.3400 (tag `ganttproject-3.4.3400`, commit 1ab8fd8e).
+
+## 2026-12 — GanttProject Ubiqam 3.4.3400.1
+
+### Part-time resources
+
+Added:
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/task/PartTimeScheduler.kt`: the part-time rule
+  (Duration = Work ÷ pace), its custom columns, and the upgrade of project files when they are opened.
+
+Modified:
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/GanttProjectBase.java`: starts the part-time
+  resources; asks to save a project which was changed on opening; no automatic check for official updates
+  (they would replace this edition).
+- `ganttproject/src/main/java/biz/ganttproject/ganttview/TaskTable.kt`: a renamed custom column is renamed in
+  the task table at once.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/gui/GanttDialogPerson.java`,
+  `gui/resourceproperties/MainPropertiesPanel.kt`: Availability % in the resource properties.
+- `gui/taskproperties/MainPropertiesPanel.kt`, `gui/taskproperties/TaskProperties.kt`,
+  `gui/taskproperties/TaskResourcesPanel.kt`: Work (days) in the task properties, with the calculated duration.
+- `gui/GanttDialogProperties.kt`: applies the rule after editing several tasks.
+- `gui/taskproperties/CustomColumnsPanel.kt`, `gui/resourceproperties/ResourceAssignmentsPanelFx.kt`,
+  `resource/ResourceNode.java`: availability and load must be between 10% and 100%.
+
+### Ubiqam edition
+
+Added:
+- `ganttproject/src/main/resources/resources/icons/ubiqam-banner.png`, `ubiqam-banner@2x.png`, and their
+  original `ubiqam/banner.jpeg`: the banner of the main window, with the Ubiqam logo (see Trademarks in README.md).
+- `UBIQAM-CHANGES.md`, `TESTING.md`.
+
+Modified:
+- `README.md`: the part above "The official GanttProject".
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/gui/UIFacade.java`, `gui/GanttImagePanel.java`:
+  show the banner, sharp on high-resolution screens.
+- `ganttproject/src/main/java/biz/ganttproject/app/About.kt`: the About dialog says that this is a modified
+  version, by whom, and where its source code is.
+- `ganttproject-builder/LICENSE` (the notice above the license text only): the same.
+- `ganttproject-builder/VERSION`: 3.4.3400.1.
+
+### Tests
+
+Added:
+- `ganttproject-tester/test/net/sourceforge/ganttproject/task/PartTimeSchedulerTest.kt`,
+  `PartTimeFilesTest.kt`, `ganttproject-tester/test/net/sourceforge/ganttproject/gui/UbiqamBannerTest.kt`, and
+  the made-up sample projects in `ganttproject-tester/resources/parttime/`.
+
+Modified:
+- `ganttproject-tester/build.gradle`: the tests run in the UTC time zone, so that they pass everywhere.
+
+### Building and releasing
+
+Added:
+- `.github/workflows/ubiqam-tests.yml`, `.github/workflows/ubiqam-release.yml`,
+  `.github/actions/ubiqam-setup-jdk/action.yml`: tests on Linux, Windows and macOS; releases with installers and
+  all source code.
+- `ubiqam/package-mac.sh`, `ubiqam/package-win.bat`: installers of GanttProject Ubiqam, which install next to
+  the official GanttProject.
+- `ubiqam/third_party.py`: the list of the third-party libraries in the installers, and their source code.
+- `ubiqam/LIBERICA_VERSION`: the Java runtime included in the installers.
+- `ubiqam/release-notes.md`: the text of each release.
+
+Modified:
+- `build-bin/package-win.bat`: the name, vendor and update folders can be set by the build (unchanged by
+  default).

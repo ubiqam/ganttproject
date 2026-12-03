@@ -1,6 +1,7 @@
 /*
 GanttProject is an opensource project management tool.
 Copyright (C) 2011 GanttProject Team
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (availability must be 10% to 100%).
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -119,6 +120,11 @@ public class ResourceNode extends ResourceTableNode {
   /** sets the new value to the custom field referenced by its title */
   @Override
   public void setCustomField(CustomPropertyDefinition def, Object val) {
+    if (!net.sourceforge.ganttproject.task.PartTimeScheduler.isAllowedResourceValue(def, val)) {
+      // Availability % must be more than 10 and at most 100.
+      net.sourceforge.ganttproject.task.PartTimeText.warnInvalidPercent(def.getName(), val);
+      return;
+    }
     try {
       resource.setValue(def, val);
     } catch (CustomColumnsException ex) {

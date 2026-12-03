@@ -1,6 +1,7 @@
 /*
 GanttProject is an opensource project management tool.
 Copyright (C) 2005-2011 GanttProject Team
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): Ubiqam banner as the default logo.
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -37,8 +38,10 @@ import net.sourceforge.ganttproject.task.TaskSelectionManager;
 import net.sourceforge.ganttproject.task.TaskView;
 import net.sourceforge.ganttproject.undo.GPUndoManager;
 
+import javax.imageio.ImageIO;
 import javax.swing.*;
 import java.awt.*;
+import java.awt.image.BaseMultiResolutionImage;
 import java.util.Collection;
 import java.util.Locale;
 
@@ -46,7 +49,17 @@ import java.util.Locale;
  * @author bard
  */
 public interface UIFacade {
-  ImageIcon DEFAULT_LOGO = new ImageIcon(UIFacade.class.getResource("/icons/big.png"));
+  /** The banner of the Ubiqam edition, with a second image for high-resolution screens. */
+  ImageIcon DEFAULT_LOGO = createBanner("/icons/ubiqam-banner.png", "/icons/ubiqam-banner@2x.png");
+
+  private static ImageIcon createBanner(String normal, String doubleSize) {
+    try {
+      return new ImageIcon(new BaseMultiResolutionImage(
+          ImageIO.read(UIFacade.class.getResource(normal)), ImageIO.read(UIFacade.class.getResource(doubleSize))));
+    } catch (Exception e) {
+      return new ImageIcon(UIFacade.class.getResource("/icons/big.png"));
+    }
+  }
 
   interface Dialog {
     void show();

@@ -1,5 +1,6 @@
 /*
 Copyright 2017-2026 Oleg Kushnikov, Dmitry Barashev, BarD Software s.r.o
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (load must be 10% to 100%).
 
 This file is part of GanttProject, an opensource project management tool.
 
@@ -20,6 +21,8 @@ package net.sourceforge.ganttproject.gui.resourceproperties
 
 import biz.ganttproject.app.FXThread
 import biz.ganttproject.app.RootLocalizer
+import net.sourceforge.ganttproject.task.PartTimeText
+import net.sourceforge.ganttproject.task.PartTimeRule
 import javafx.beans.property.SimpleObjectProperty
 import javafx.beans.property.SimpleStringProperty
 import javafx.collections.FXCollections
@@ -142,7 +145,12 @@ class ResourceAssignmentsPanelFx(
         setOnEditCommit { event ->
           try {
             val load = event.newValue.toFloat()
-            model.setValueAt(load, event.tablePosition.row, 2)
+            // Part-time resources (Ubiqam edition): a load must be at least 10% and at most 100%.
+            if (PartTimeRule.isValidPercent(load.toDouble())) {
+              model.setValueAt(load, event.tablePosition.row, 2)
+            } else {
+              PartTimeText.warnInvalidPercent(i18n.formatText("unit"), event.newValue)
+            }
           } catch (e: NumberFormatException) {
           }
           model.refreshTable()

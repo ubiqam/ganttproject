@@ -1,5 +1,6 @@
 /*
 Copyright 2003-2026 Dmitry Barashev, BarD Software s.r.o.
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (pace, load must be 10% to 100%).
 
 This file is part of GanttProject, an opensource project management tool.
 
@@ -47,6 +48,8 @@ import net.sourceforge.ganttproject.roles.Role
 import net.sourceforge.ganttproject.roles.RoleManager
 import net.sourceforge.ganttproject.task.CostStub
 import net.sourceforge.ganttproject.task.ResourceAssignment
+import net.sourceforge.ganttproject.task.PartTimeText
+import net.sourceforge.ganttproject.task.PartTimeRule
 import net.sourceforge.ganttproject.task.Task
 import net.sourceforge.ganttproject.task.TaskMutator
 import org.controlsfx.control.tableview2.TableColumn2
@@ -63,12 +66,19 @@ class TaskResourcesPanel(
 ) {
   private val tableItems: ObservableList<ResourceAssignmentRow> = FXCollections.observableArrayList()
   private val tableView = TableView2<ResourceAssignmentRow>()
-  private val model = object : TableView2TableActionsModel<ResourceAssignmentRow>(tableView) {
-    private val innerModel = ResourceAssignmentTableModel(task)
+  private val innerModel = ResourceAssignmentTableModel(task)
 
+  /** The assignments as edited in this tab, not committed yet. */
+  val editedAssignments: List<ResourceAssignment> get() = innerModel.assignments
+
+  /** Called when people or loads are changed in this tab. */
+  var onAssignmentsChanged: () -> Unit = {}
+
+  private val model = object : TableView2TableActionsModel<ResourceAssignmentRow>(tableView) {
     override fun delete(indices: IntArray) {
       innerModel.delete(indices)
       refreshTable()
+      onAssignmentsChanged()
     }
 
     override fun onAdd() {
@@ -96,6 +106,7 @@ class TaskResourcesPanel(
 
     fun setValueAt(value: Any?, row: Int, col: Int) {
       innerModel.setValueAt(value, row, col)
+      onAssignmentsChanged()
     }
   }
 
@@ -315,7 +326,12 @@ private class ResourceAssignmentTableModel(task: Task) {
       2 -> { // Load
         try {
           val load = value.toString().toFloat()
-          assignment.load = load
+          // Part-time resources (Ubiqam edition): a load must be at least 10% and at most 100%.
+          if (PartTimeRule.isValidPercent(load.toDouble())) {
+            assignment.load = load
+          } else {
+            PartTimeText.warnInvalidPercent(i18n.formatText("unit"), value)
+          }
         } catch (e: NumberFormatException) {
         }
       }

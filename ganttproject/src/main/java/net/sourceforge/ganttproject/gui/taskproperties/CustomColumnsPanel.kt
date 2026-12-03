@@ -1,5 +1,6 @@
 /*
 Copyright 2003-2024 Dmitry Barashev, BarD Software s.r.o.
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (availability must be 10% to 100%).
 
 This file is part of GanttProject, an opensource project management tool.
 
@@ -59,6 +60,8 @@ import javafx.util.converter.DefaultStringConverter
 import net.sourceforge.ganttproject.action.GPAction
 import net.sourceforge.ganttproject.language.GanttLanguage
 import net.sourceforge.ganttproject.storage.ProjectDatabase
+import net.sourceforge.ganttproject.task.PartTimeText
+import net.sourceforge.ganttproject.task.PartTimeScheduler
 import net.sourceforge.ganttproject.undo.GPUndoManager
 import org.controlsfx.control.tableview2.TableColumn2
 import org.controlsfx.control.tableview2.TableView2
@@ -190,7 +193,13 @@ class CustomColumnsPanel(
 
       valueColumn.onEditCommit = EventHandler { evt ->
         val tableViewRow = evt.tableView.items.get(evt.tablePosition.row)
-        tableViewRow.value.set(evt.newValue)
+        // Part-time resources (Ubiqam edition): availability must be at least 10% and at most 100%.
+        if (myType == Type.RESOURCE && !PartTimeScheduler.isAllowedResourceValue(tableViewRow.def, evt.newValue)) {
+          PartTimeText.warnInvalidPercent(tableViewRow.def.name, evt.newValue)
+          evt.tableView.refresh()
+        } else {
+          tableViewRow.value.set(evt.newValue)
+        }
       }
 
       table.columns.setAll(listOf(nameColumn, valueColumn))

@@ -1,5 +1,6 @@
 /*
 Copyright 2025 Dmitry Barashev,  BarD Software s.r.o
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (Availability % field).
 
 This file is part of GanttProject, an open-source project management tool.
 
@@ -24,6 +25,7 @@ import biz.ganttproject.app.i18n
 import biz.ganttproject.colorFromUiManager
 import biz.ganttproject.core.option.ObservableChoice
 import biz.ganttproject.core.option.ObservableDouble
+import biz.ganttproject.core.option.ObservableInt
 import biz.ganttproject.core.option.ObservableMoney
 import biz.ganttproject.core.option.ObservableString
 import javafx.collections.FXCollections
@@ -36,8 +38,15 @@ import javafx.util.StringConverter
 import net.sourceforge.ganttproject.resource.HumanResource
 import net.sourceforge.ganttproject.roles.Role
 import net.sourceforge.ganttproject.roles.RoleManager
+import net.sourceforge.ganttproject.task.PartTimeRule
+import net.sourceforge.ganttproject.task.PartTimeScheduler
+import net.sourceforge.ganttproject.task.PartTimeText
+import kotlin.math.roundToInt
 
-class MainPropertiesPanel(private val resource: HumanResource) {
+/**
+ * @param partTime part-time resources of the project (Ubiqam edition), null if not available
+ */
+class MainPropertiesPanel(private val resource: HumanResource, private val partTime: PartTimeScheduler?) {
   val title: String = RootLocalizer.formatText("general")
   val fxComponent by lazy { getFxNode() }
   val validationErrors = FXCollections.observableArrayList<String>()
@@ -54,6 +63,10 @@ class MainPropertiesPanel(private val resource: HumanResource) {
   private val totalLoadOption = ObservableDouble("totalLoad", resource.totalLoad).also {
     it.setWritable(false)
   }
+  // Part-time resources: the share of a full-time person this resource is available, 10% to 100%.
+  private val availabilityOption = partTime?.let {
+    ObservableInt("availability", it.availability(resource).roundToInt().coerceIn(MIN_PERCENT, MAX_PERCENT))
+  }
   private var onRequestFocus = {}
 
   private fun getFxNode() = StackPane().apply {
@@ -65,6 +78,13 @@ class MainPropertiesPanel(private val resource: HumanResource) {
       text(phoneOption)
       text(emailOption)
       dropdown(roleOption)
+      availabilityOption?.let {
+        numeric(it) {
+          minValue = MIN_PERCENT
+          maxValue = MAX_PERCENT
+          labelText = PartTimeText.text("partTime.availability.label", "Availability %")
+        }
+      }
 
       skip()
       title("section.rate")
@@ -86,7 +106,24 @@ class MainPropertiesPanel(private val resource: HumanResource) {
     rateOption.ifChanged(resource::setStandardPayRate)
   }
 
+  /**
+   * Applies a changed availability. Called after the other tabs are saved, so that it isn't overwritten by
+   * the Custom Columns tab. The first time in a project this also turns the part-time feature on.
+   */
+  fun saveAvailability() {
+    val partTime = partTime ?: return
+    availabilityOption?.ifChanged { value ->
+      if (PartTimeRule.isValidPercent(value.toDouble())) {
+        partTime.setAvailability(resource, value)
+        partTime.flushNow()
+      }
+    }
+  }
+
 }
+
+private const val MIN_PERCENT = 10
+private const val MAX_PERCENT = 100
 
 private val roleStringConverter = object : StringConverter<Role>() {
   override fun toString(role: Role): String  = role.name

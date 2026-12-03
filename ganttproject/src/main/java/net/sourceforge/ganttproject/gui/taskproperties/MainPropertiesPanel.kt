@@ -1,5 +1,6 @@
 /*
 Copyright 2025 Dmitry Barashev,  BarD Software s.r.o
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (Work field, calculated duration).
 
 This file is part of GanttProject, an open-source project management tool.
 
@@ -24,6 +25,15 @@ import biz.ganttproject.core.chart.render.Style
 import biz.ganttproject.core.chart.render.TaskTexture
 import biz.ganttproject.core.option.*
 import biz.ganttproject.core.time.GanttCalendar
+import net.sourceforge.ganttproject.task.ResourceAssignment
+import net.sourceforge.ganttproject.task.PartTimeText
+import net.sourceforge.ganttproject.task.PartTimeScheduler
+import net.sourceforge.ganttproject.task.PartTimeRule
+import javafx.scene.control.Tooltip
+import javafx.scene.control.Label
+import biz.ganttproject.customproperty.CustomPropertyHolder
+import biz.ganttproject.core.time.CalendarFactory
+import biz.ganttproject.core.option.ValidationException
 import biz.ganttproject.createButton
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
@@ -103,6 +113,25 @@ class MainPropertiesPanel(private val task: Task, private val taskView: TaskView
   }
   private var onRequestFocus = {}
 
+  // Part-time resources (Ubiqam edition): the duration is calculated from the work and the pace of the people
+  // on the task (Duration = work / pace). Null if the project doesn't use them or the task is a milestone or a
+  // summary task.
+  private val partTime = PartTimeScheduler.of(task.manager)?.takeIf { it.isControlled(task) }
+  private var pace = partTime?.rateFor(task) ?: 100.0
+  private val isComplete = task.completionPercentage >= 100
+  private val originalWork: Double? = partTime?.let { it.work(task) ?: (task.duration.length * pace / 100.0) }
+  private val workOption = partTime?.let {
+    ObservableString("work", originalWork?.let(PartTimeRule::formatNumber) ?: "", validator = { text ->
+      parseWork(text) ?: throw ValidationException(
+        PartTimeText.text("partTime.work.invalid", "Work must be a number greater than 0"))
+      text
+    })
+  }
+  private val workHint = Label().also {
+    it.tooltip = Tooltip(PartTimeText.text("partTime.work.tooltipText",
+      "Days of work for one full-time person. Duration = work ÷ pace, where pace is the sum of Availability % × load of the people on the task."))
+  }
+
   private fun onHasEarliestStartChange(hasEarliestStart: Boolean) {
     earliestStartOption.setWritable(hasEarliestStart)
     copyStartDateAction.isEnabled = hasEarliestStart
@@ -112,6 +141,65 @@ class MainPropertiesPanel(private val task: Task, private val taskView: TaskView
     hasEarliestStart.addWatcher { event -> onHasEarliestStartChange(event.newValue) }
 
     onHasEarliestStartChange(hasEarliestStart.value)
+
+    if (workOption != null) {
+      // Only the start date and the work are edited; the duration and the end date are calculated.
+      lockCalculatedDates()
+      milestoneOption.addWatcher { event -> if (!event.newValue) lockCalculatedDates() }
+      workOption.setWritable(!isComplete)
+      workOption.addWatcher { updateDuration() }
+      updateWorkHint()
+    }
+  }
+
+  private fun lockCalculatedDates() {
+    taskDatesController.durationOption.setWritable(false)
+    taskDatesController.displayEndDateOption.setWritable(false)
+    taskDatesController.schedulingOptions.setWritable(false)
+  }
+
+  private fun parseWork(text: String?): Double? =
+    text?.trim()?.toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() }
+
+  private fun updateWorkHint() {
+    workHint.text = if (isComplete) {
+      PartTimeText.text("partTime.work.complete", "100% complete: the duration is kept")
+    } else {
+      PartTimeText.text("partTime.work.hint", "pace: {0}% of one full-timer",
+        PartTimeRule.formatNumber(Math.round(pace * 100) / 100.0))
+    }
+  }
+
+  private fun updateDuration() {
+    if (isComplete || milestoneOption.value) return
+    val work = parseWork(workOption?.value) ?: return
+    val length = PartTimeRule.durationFor(work, pace)
+    if (length != taskDatesController.durationOption.value) {
+      taskDatesController.durationOption.set(length, this)
+    }
+  }
+
+  /** People or loads were changed on the Resources tab: the pace changes, and with it the duration. */
+  fun setAssignments(assignments: Collection<ResourceAssignment>) {
+    val partTime = partTime ?: return
+    pace = partTime.rateFor(assignments)
+    updateWorkHint()
+    updateDuration()
+  }
+
+  /**
+   * [values] with the part-time values of this task: the work typed on this tab, otherwise the work typed on the
+   * Custom Columns tab, otherwise the current work. The values shown on the Custom Columns tab were copied when
+   * the dialog opened and may be out of date.
+   */
+  fun withPartTimeValues(values: CustomPropertyHolder): CustomPropertyHolder {
+    val partTime = partTime ?: return values
+    val current = partTime.work(task)
+    val typed = parseWork(workOption?.value)?.takeIf { !PartTimeRule.sameNumber(it, originalWork) }
+    val onCustomTab = partTime.workDef()?.let { def ->
+      values.customProperties.find { it.definition == def }?.value?.toString()?.let(::parseWork)
+    }?.takeIf { !PartTimeRule.sameNumber(it, current) }
+    return partTime.valuesWith(values, typed ?: onCustomTab ?: current, partTime.state(task))
   }
 
   private fun getFxNode() = StackPane().apply {
@@ -136,6 +224,13 @@ class MainPropertiesPanel(private val task: Task, private val taskView: TaskView
       }
       numeric(taskDatesController.durationOption) {
         minValue = 1
+      }
+      workOption?.let {
+        text(it) {
+          labelText = PartTimeText.text("partTime.work.label", "Work (days)")
+          columnCount = 8
+          rightNode = workHint
+        }
       }
 
       skip()
@@ -223,14 +318,22 @@ class MainPropertiesPanel(private val task: Task, private val taskView: TaskView
     nameOption.ifChanged(taskMutator::setName)
     milestoneOption.ifChanged(taskMutator::setMilestone)
     projectTaskOption.ifChanged(taskMutator::setProjectTask)
+    // Part-time task: the duration is recalculated after the commit, from the work and the final assignments.
+    val isPartTime = workOption != null && !milestoneOption.value
     taskDatesController.startDateOption.ifChanged { value ->
       taskMutator.setStart(GanttCalendar.fromLocalDate(value))
+      if (isPartTime) {
+        taskMutator.setEnd(CalendarFactory.createGanttCalendar(
+          task.manager.calendar.shiftDate(DateParser.toJavaDate(value), task.duration)))
+      }
     }
-    taskDatesController.endDateOption.ifChanged { value ->
-      taskMutator.setEnd(GanttCalendar.fromLocalDate(value))
-    }
-    taskDatesController.durationOption.ifChanged { value ->
-      taskMutator.setDuration(task.manager.createLength(value.toLong()))
+    if (!isPartTime) {
+      taskDatesController.endDateOption.ifChanged { value ->
+        taskMutator.setEnd(GanttCalendar.fromLocalDate(value))
+      }
+      taskDatesController.durationOption.ifChanged { value ->
+        taskMutator.setDuration(task.manager.createLength(value.toLong()))
+      }
     }
     earliestStartOption.ifChanged { value ->
       if (hasEarliestStart.value) {

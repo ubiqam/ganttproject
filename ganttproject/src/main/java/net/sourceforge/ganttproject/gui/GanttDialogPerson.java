@@ -1,6 +1,7 @@
 /*
 GanttProject is an opensource project management tool.
 Copyright (C) 2003-2011 GanttProject Team
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (availability).
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -32,6 +33,7 @@ import net.sourceforge.ganttproject.language.GanttLanguage;
 import net.sourceforge.ganttproject.resource.HumanResource;
 import net.sourceforge.ganttproject.resource.HumanResourceManager;
 import net.sourceforge.ganttproject.storage.ProjectDatabase;
+import net.sourceforge.ganttproject.task.PartTimeScheduler;
 import net.sourceforge.ganttproject.task.TaskManager;
 
 import javax.swing.*;
@@ -66,7 +68,7 @@ public class GanttDialogPerson {
     myTaskManager = taskManager;
     myUIFacade = uiFacade;
     this.person = person;
-    mainPropertiesPanel = new MainPropertiesPanel(person);
+    mainPropertiesPanel = new MainPropertiesPanel(person, PartTimeScheduler.of(taskManager));
     customColumnsPanel = new CustomColumnsPanel(customPropertyManager, projectDatabase, CustomColumnsPanel.Type.RESOURCE,
       myUIFacade.getUndoManager(), person, myUIFacade.getResourceColumnList());
     this.onHide = onHide;
@@ -176,6 +178,7 @@ public class GanttDialogPerson {
     // state on the way there, and each of those states used to cost a load distribution reset.
     person.setDaysOff(daysOff);
     myAssignmentsPanel.commit();
+    mainPropertiesPanel.saveAvailability();
   }
 
   private DefaultDateIntervalModel myDaysOffModel;

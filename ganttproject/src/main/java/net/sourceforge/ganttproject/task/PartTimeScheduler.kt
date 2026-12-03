@@ -1,0 +1,580 @@
+/*
+Copyright 2026 Ubiqam
+
+This file is part of GanttProject, an opensource project management tool.
+
+GanttProject is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+ the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+GanttProject is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
+*/
+package net.sourceforge.ganttproject.task
+
+import biz.ganttproject.app.Barrier
+import biz.ganttproject.app.BarrierEntrance
+import biz.ganttproject.customproperty.CustomColumnsValues
+import biz.ganttproject.customproperty.CustomPropertyClass
+import biz.ganttproject.customproperty.CustomPropertyDefinition
+import biz.ganttproject.customproperty.CustomPropertyHolder
+import net.sourceforge.ganttproject.GPLogger
+import net.sourceforge.ganttproject.ProjectEventListener
+import net.sourceforge.ganttproject.IGanttProject
+import net.sourceforge.ganttproject.document.Document
+import net.sourceforge.ganttproject.resource.HumanResource
+import net.sourceforge.ganttproject.resource.HumanResourceManager
+import net.sourceforge.ganttproject.resource.ResourceEvent
+import net.sourceforge.ganttproject.resource.ResourceView
+import net.sourceforge.ganttproject.task.event.TaskHierarchyEvent
+import net.sourceforge.ganttproject.task.event.TaskListenerAdapter
+import java.util.WeakHashMap
+import javax.swing.SwingUtilities
+import kotlin.math.abs
+import kotlin.math.ceil
+
+/**
+ * Part-time resources, pooled ("effort-driven") version: a task holds an amount of work, and its duration is
+ * that work divided by the combined pace of the people assigned to it.
+ *
+ * Everything is kept in custom columns, so the project file stays readable by stock GanttProject
+ * (and by the parttime.py script, which applies exactly the same rule):
+ *  - resources: "Availability %" (at least 10, at most 100; empty means 100)
+ *  - tasks: "Work (days)" (days of work for one full-time person), a hidden
+ *    "Work state (auto)" = "<duration>@<pace>" as last written here, and the format flag: a hidden column
+ *    "Work model (auto)" whose default value is "pooled-1".
+ *
+ * A file without the flag is upgraded when it is opened (see [upgrade]): its current durations are taken as
+ * they are and every task's work is derived from them, so nothing moves. Files with the flag were saved by
+ * this version; opening them only re-applies the rule, which changes nothing unless the file was edited
+ * elsewhere (e.g. in stock GanttProject). See [PartTimeRule] for the rule applied to each task.
+ */
+class PartTimeScheduler @JvmOverloads constructor(
+  private val taskManager: TaskManager,
+  private val resourceManager: HumanResourceManager,
+  /** Runs recalculation on the thread that owns the task model. Tests pass a direct executor. */
+  private val modelThread: (() -> Unit) -> Unit = ::runOnSwingThread,
+  /** Runs a recalculation that could not be done right away (a task was in the middle of an edit). */
+  private val later: (() -> Unit) -> Unit = ::runOnSwingThreadSoon
+) {
+  private val queue = LinkedHashSet<Task>()
+  private var isApplying = false
+  private var isSuspended = false
+  /** Counts the changes this scheduler made to tasks and resources. */
+  private var changeCount = 0
+  private var isLaterScheduled = false
+
+  /** What the scheduler needs from the user interface; set by the application once its UI exists. */
+  interface Ui {
+    /** Shows columns that were just created, in the task table and in the resource table. */
+    fun showColumns(taskColumns: List<CustomPropertyDefinition>, resourceColumns: List<CustomPropertyDefinition>)
+
+    /** The project that was just opened was upgraded or brought up to date, so it differs from its file. */
+    fun projectChangedOnOpen()
+  }
+
+  var ui: Ui? = null
+
+  init {
+    synchronized(instances) { instances[taskManager] = this }
+    taskManager.addTaskListener(createTaskListener())
+    resourceManager.addView(createResourceView())
+  }
+
+  // ------------------------------------------------------------------ queries used by the UI
+
+  /** True if the current project uses part-time resources: it has the format flag and the columns. */
+  val isActive: Boolean
+    get() = flagDef() != null && availabilityDef() != null && workDef() != null && stateDef() != null
+
+  /** Availability of [resource] in percent, 100 if not set or not valid. */
+  fun availability(resource: HumanResource): Double {
+    val def = availabilityDef() ?: return 100.0
+    val raw = resource.customProperties.firstOrNull { it.definition == def }?.value ?: return 100.0
+    return PartTimeRule.validPercent(raw.toString().trim().toDoubleOrNull())
+  }
+
+  /**
+   * Combined pace of [assignments] in percent of one full-time person: the sum of availability × load / 100.
+   * 100 if there are none. Works with the pending assignments of the task dialog too.
+   */
+  fun rateFor(assignments: Collection<ResourceAssignment>): Double =
+    PartTimeRule.rate(assignments.map { availability(it.resource) to loadOf(it) })
+
+  fun rateFor(task: Task): Double = rateFor(assignmentsOf(task))
+
+  /**
+   * The assignments of [task]. Read from the resources' side: when a resource is assigned, the
+   * "assignments changed" event fires before the task's own assignment list is updated.
+   */
+  private fun assignmentsOf(task: Task): List<ResourceAssignment> =
+    resourceManager.resources.flatMap { r -> r.assignments.filter { it.task === task } }
+
+  /** [assignmentsOf] for all tasks at once. */
+  private fun assignmentsByTask(): Map<Task, List<ResourceAssignment>> {
+    val result = HashMap<Task, MutableList<ResourceAssignment>>()
+    resourceManager.resources.forEach { r ->
+      r.assignments.forEach { a -> result.getOrPut(a.task) { mutableListOf() }.add(a) }
+    }
+    return result
+  }
+
+  /** True for the tasks whose duration this feature controls. */
+  fun isControlled(task: Task): Boolean = isActive && !task.isMilestone && !task.isSupertask
+
+  fun workDef(): CustomPropertyDefinition? = findDef(taskManager.customPropertyManager.definitions, WORK_COLUMN)
+  fun stateDef(): CustomPropertyDefinition? = findDef(taskManager.customPropertyManager.definitions, STATE_COLUMN)
+  fun availabilityDef(): CustomPropertyDefinition? = findDef(resourceManager.customPropertyManager.definitions, AVAILABILITY_COLUMN)
+  fun flagDef(): CustomPropertyDefinition? = findDef(taskManager.customPropertyManager.definitions, FLAG_COLUMN)
+
+  /** Work (days) stored for [task], or null if none yet. */
+  fun work(task: Task): Double? {
+    val def = workDef() ?: return null
+    return toPositiveDouble(task.customValues.getValue(def))
+  }
+
+  fun state(task: Task): String? = stateDef()?.let { task.customValues.getValue(it)?.toString() }
+
+  /** Turns the feature on for the current project, see [upgrade]. */
+  fun activate() = upgrade()
+
+  /**
+   * Brings the project to the pooled format, the same way as convert_to_pooled.py, and sets the format flag:
+   *  - the columns of the earlier version ("Full-time days", "Part-time state (auto)") are renamed in place;
+   *  - missing columns are created, and every person without an Availability % gets 100;
+   *  - the current durations are taken as they are: every task's work is set to duration × pace / 100,
+   *    so nothing moves.
+   * Doing it again changes nothing.
+   */
+  fun upgrade() {
+    val taskDefs = taskManager.customPropertyManager
+    val resourceDefs = resourceManager.customPropertyManager
+    if (workDef() == null) findDef(taskDefs.definitions, LEGACY_WORK_COLUMN)?.let { it.name = WORK_COLUMN }
+    if (stateDef() == null) findDef(taskDefs.definitions, LEGACY_STATE_COLUMN)?.let { it.name = STATE_COLUMN }
+    val newTaskColumns = mutableListOf<CustomPropertyDefinition>()
+    val newResourceColumns = mutableListOf<CustomPropertyDefinition>()
+    val availability = availabilityDef()
+      ?: resourceDefs.createDefinition(CustomPropertyClass.INTEGER, AVAILABILITY_COLUMN, "100").also { newResourceColumns.add(it) }
+    if (workDef() == null) newTaskColumns.add(taskDefs.createDefinition(CustomPropertyClass.DOUBLE, WORK_COLUMN, null))
+    if (stateDef() == null) taskDefs.createDefinition(CustomPropertyClass.TEXT, STATE_COLUMN, null)
+    if (flagDef() == null) taskDefs.createDefinition(CustomPropertyClass.TEXT, FLAG_COLUMN, FLAG_VALUE)
+
+    isApplying = true
+    try {
+      resourceManager.resources.forEach { r ->
+        if (r.customProperties.none { it.definition == availability && it.value?.toString()?.isNotBlank() == true }) {
+          r.setValue(availability, convert(availability, 100.0))
+          changeCount++
+        }
+      }
+      val assignments = assignmentsByTask()
+      taskManager.tasks.forEach { task ->
+        try {
+          if (isControlled(task)) {
+            val rate = rateFor(assignments[task] ?: emptyList())
+            val duration = task.duration.length
+            writeValues(task, PartTimeRule.workFor(duration, rate), PartTimeRule.formatState(duration, rate))
+          } else if (work(task) != null || state(task) != null) {
+            writeValues(task, null, null)  // summary tasks and milestones don't keep these values
+          }
+        } catch (e: Exception) {
+          GPLogger.log(e)
+        }
+      }
+    } finally {
+      isApplying = false
+    }
+    queue.clear()
+    if (newTaskColumns.isNotEmpty() || newResourceColumns.isNotEmpty()) {
+      try {
+        ui?.showColumns(newTaskColumns, newResourceColumns)
+      } catch (e: Exception) {
+        GPLogger.log(e)
+      }
+    }
+  }
+
+  /** Stores [work] and [state] on [task] (null removes them), if they differ from what is stored. */
+  private fun writeValues(task: Task, work: Double?, state: String?) {
+    if (PartTimeRule.sameNumber(work, work(task)) && PartTimeRule.sameState(state, state(task))) return
+    val mutator = task.createMutator()
+    mutator.setCustomProperties(valuesWith(task.customValues, work, state))
+    mutator.commit()
+    changeCount++
+  }
+
+  /**
+   * Sets the availability of [resource] (at least 10, at most 100). The first time this happens in a project
+   * the feature is turned on, see [activate]. The tasks of the resource are recalculated by the resulting event.
+   */
+  fun setAvailability(resource: HumanResource, percent: Int) {
+    require(PartTimeRule.isValidPercent(percent.toDouble())) { "Availability must be at least 10 and at most 100, got $percent" }
+    if (!isActive) activate()
+    val def = availabilityDef() ?: return
+    val value: Any = when (def.propertyClass) {
+      CustomPropertyClass.INTEGER -> percent
+      CustomPropertyClass.DOUBLE -> percent.toDouble()
+      else -> percent.toString()
+    }
+    resource.setValue(def, value)
+  }
+
+  /** Recalculates every task now. Used when a project is opened. */
+  fun recalculateAll() {
+    if (!isActive) return
+    queue.addAll(taskManager.tasks)
+    flushNow()
+  }
+
+  /**
+   * Recalculates the tasks whose events arrived while they were being edited. Call this at the end of an edit
+   * that is wrapped in an undoable action, so the recalculation is undone together with it.
+   */
+  fun flushNow() {
+    if (isApplying || isSuspended || queue.isEmpty()) return
+    if (!isActive) {
+      queue.clear()
+      return
+    }
+    isApplying = true
+    try {
+      val ready = queue.filter { !isBeingEdited(it) }
+      queue.removeAll(ready.toSet())
+      val assignments = assignmentsByTask()
+      ready.forEach { task ->
+        try {
+          recalculate(task, assignments[task] ?: emptyList())
+        } catch (e: Exception) {
+          GPLogger.log(e)
+        }
+      }
+    } finally {
+      isApplying = false
+    }
+    if (queue.isNotEmpty() && !isLaterScheduled) {
+      isLaterScheduled = true
+      later {
+        isLaterScheduled = false
+        flushNow()
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ the recalculation of one task
+
+  private fun recalculate(task: Task, assignments: List<ResourceAssignment>) {
+    if (task.manager != taskManager || taskManager.getTask(task.taskID) !== task) return  // deleted
+    if (!isControlled(task)) return
+
+    val oldDuration = task.duration.length
+    val oldWork = work(task)
+    val oldState = state(task)
+    val result = PartTimeRule.apply(
+      duration = oldDuration,
+      work = oldWork,
+      state = oldState,
+      rate = rateFor(assignments),
+      isComplete = task.completionPercentage >= 100
+    )
+    val durationChanged = result.duration != oldDuration
+    // Compared as numbers: a file written by parttime.py may spell the same value differently.
+    val valuesChanged = !PartTimeRule.sameNumber(result.work, oldWork) || !PartTimeRule.sameState(result.state, oldState)
+    if (!durationChanged && !valuesChanged) return
+
+    val mutator = task.createMutator()
+    if (durationChanged) {
+      mutator.setDuration(taskManager.createLength(task.duration.timeUnit, result.duration.toFloat()))
+    }
+    if (valuesChanged) {
+      mutator.setCustomProperties(valuesWith(task.customValues, result.work, result.state))
+    }
+    mutator.commit()
+    changeCount++
+  }
+
+  /**
+   * A copy of [values] with the work and the state replaced (null removes them).
+   * The copy doesn't fire events; it is meant to be passed to [TaskMutator.setCustomProperties].
+   */
+  fun valuesWith(values: CustomPropertyHolder, work: Double?, state: String?): CustomColumnsValues {
+    val result = CustomColumnsValues(taskManager.customPropertyManager) {}
+    result.importFrom(values)
+    workDef()?.let { result.setValue(it, convert(it, work)) }
+    stateDef()?.let { result.setValue(it, convert(it, state)) }
+    return result
+  }
+
+  /** Converts [value] to the type of the column, in case the user created the column with another type. */
+  private fun convert(def: CustomPropertyDefinition, value: Any?): Any? = when {
+    value == null -> null
+    def.propertyClass == CustomPropertyClass.DOUBLE -> value.toString().toDoubleOrNull()
+    def.propertyClass == CustomPropertyClass.INTEGER -> value.toString().toDoubleOrNull()?.let { ceil(it - 1e-9).toInt() }
+    def.propertyClass == CustomPropertyClass.TEXT -> if (value is Double) PartTimeRule.formatNumber(value) else value.toString()
+    else -> null
+  }
+
+  // ------------------------------------------------------------------ events
+
+  private fun enqueue(tasks: Iterable<Task>) {
+    if (taskManager is TaskManagerImpl && !taskManager.areEventsEnabled()) return  // loading or importing
+    val list = tasks.toList()
+    // Events from our own changes arrive synchronously on the model thread while isApplying is set.
+    // Events from other threads (the JavaFX task table) are handed over to the model thread.
+    modelThread {
+      if (!isApplying && !isSuspended && isActive && list.isNotEmpty()) {
+        queue.addAll(list)
+        flushNow()
+      }
+    }
+  }
+
+  private fun enqueue(task: Task?) {
+    if (task != null) enqueue(listOf(task))
+  }
+
+  private fun createTaskListener() = TaskListenerAdapter().also {
+    it.taskScheduleChangedHandler = { e -> enqueue(e.task) }
+    it.taskPropertiesChangedHandler = { e -> enqueue(e.task) }
+    it.taskProgressChangedHandler = { e -> enqueue(e.task) }
+    it.taskAddedHandler = { e -> enqueue(e.task) }
+    it.taskMovedHandler = { e: TaskHierarchyEvent ->
+      // A task that lost its last subtask is a plain task again.
+      enqueue(listOfNotNull(e.task, e.oldContainer))
+    }
+    it.taskRemovedHandler = { e -> enqueue(e.oldContainer) }
+    it.taskModelResetHandler = { modelThread { queue.clear() } }
+    // Dependencies only move tasks, they never change durations.
+    it.dependencyAddedHandler = {}
+    it.dependencyRemovedHandler = {}
+    it.dependencyChangedHandler = {}
+  }
+
+  private fun createResourceView() = object : ResourceView {
+    override fun resourceStructureChanged() {}
+    override fun resourceModelReset() = enqueue(taskManager.tasks.asList())
+    override fun resourceAdded(event: ResourceEvent) {}
+
+    // Assignments were removed with the resources, so the tasks can't be found from them any more.
+    override fun resourcesRemoved(event: ResourceEvent) = enqueue(taskManager.tasks.asList())
+
+    // Availability may have changed.
+    override fun resourceChanged(e: ResourceEvent) = enqueue(e.resource.assignments.map { it.task })
+
+    // Fired for each resource whose assignments or loads changed. A removed assignment is no longer listed on
+    // the resource, so we recheck all tasks (cheap: the check is a few comparisons per task).
+    override fun resourceAssignmentsChanged(e: ResourceEvent) = enqueue(taskManager.tasks.asList())
+  }
+
+  /** Listener for project open/close/undo; registered by the application. */
+  fun createProjectEventListener(): ProjectEventListener = object : ProjectEventListener.Stub() {
+    override fun projectClosed() {
+      isSuspended = true
+      queue.clear()
+    }
+
+    override fun projectCreated() {
+      isSuspended = false
+    }
+
+    override fun projectOpened(barrierRegistry: BarrierEntrance, barrier: Barrier<IGanttProject>) {
+      barrier.await {
+        isSuspended = false
+        val changesBefore = changeCount
+        // A file without the format flag (stock GanttProject, or the earlier Full-time days version) is upgraded:
+        // its durations are kept and the work is derived from them.
+        val isUpgrade = flagDef() == null
+        if (isUpgrade) upgrade()
+        // Brings a flagged file up to date if it was edited elsewhere (stock GanttProject, parttime.py).
+        recalculateAll()
+        if (isUpgrade || changeCount != changesBefore) {
+          try {
+            ui?.projectChangedOnOpen()
+          } catch (e: Exception) {
+            GPLogger.log(e)
+          }
+        }
+      }
+    }
+
+    override fun projectRestoring(completion: Barrier<Document>) {
+      // Undo/redo restores a snapshot that was saved consistent; don't touch it while it loads.
+      isSuspended = true
+      completion.await {
+        isSuspended = false
+        queue.clear()
+      }
+    }
+  }
+
+  private fun isBeingEdited(task: Task) = task is TaskImpl && task.myMutator != null
+
+  companion object {
+    const val AVAILABILITY_COLUMN = "Availability %"
+    const val WORK_COLUMN = "Work (days)"
+    const val STATE_COLUMN = "Work state (auto)"
+    /** Format flag: a hidden column; a file that has it was saved in the pooled format. */
+    const val FLAG_COLUMN = "Work model (auto)"
+    const val FLAG_VALUE = "pooled-1"
+    /** Columns of the earlier "Full-time days" version, renamed by [upgrade]. */
+    const val LEGACY_WORK_COLUMN = "Full-time days"
+    const val LEGACY_STATE_COLUMN = "Part-time state (auto)"
+
+    private val instances = WeakHashMap<TaskManager, PartTimeScheduler>()
+
+    /** The scheduler attached to [taskManager], if any. */
+    @JvmStatic
+    fun of(taskManager: TaskManager): PartTimeScheduler? = synchronized(instances) { instances[taskManager] }
+
+    /** Load of [assignment] in percent, as typed (a float such as 33.3 is read as 33.3, not 33.299999). */
+    @JvmStatic
+    fun loadOf(assignment: ResourceAssignment): Double? = assignment.load.toString().toDoubleOrNull()
+
+    /**
+     * False if [value] typed into the column [def] of a resource is not an allowed availability.
+     * Other columns, and an empty value (meaning 100), are always allowed.
+     */
+    @JvmStatic
+    fun isAllowedResourceValue(def: CustomPropertyDefinition?, value: Any?): Boolean {
+      if (def?.name != AVAILABILITY_COLUMN) return true
+      val text = value?.toString()?.trim() ?: return true
+      return text.isEmpty() || PartTimeRule.isValidPercent(text.toDoubleOrNull())
+    }
+
+    private fun findDef(defs: List<CustomPropertyDefinition>, name: String) = defs.firstOrNull { it.name == name }
+
+    private fun toPositiveDouble(value: Any?): Double? =
+      value?.toString()?.trim()?.toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() }
+  }
+}
+
+/**
+ * The rule, kept free of GanttProject types so it is easy to test. It is the same rule as in parttime.py:
+ *
+ *   pace     = sum over the task's people of availability × load / 100   (100 if nobody is assigned)
+ *   if the task has no work yet:                    work = duration × lastPace / 100
+ *   else if duration differs from the state's one:  work = duration × lastPace / 100
+ *       (the duration was changed by dragging the bar, typing it in the table, or in another program)
+ *   duration = max(1, ceil(work × 100 / pace))
+ *   a task that is 100% complete keeps its duration (its work is re-derived from it)
+ *
+ * lastPace comes from the state ("<duration>@<pace>"); without a state it is the current pace, so a task seen
+ * for the first time keeps its duration. Availability and load must be at least 10 and at most 100; any other
+ * value counts as 100.
+ */
+object PartTimeRule {
+  data class Result(val duration: Int, val work: Double, val state: String)
+
+  private val STATE = Regex("""(\d+)@([\d.]+)""")
+
+  /** Allowed availability and load: at least 10%, at most 100%. */
+  @JvmStatic
+  fun isValidPercent(value: Double?): Boolean = value != null && !value.isNaN() && value >= 10.0 && value <= 100.0
+
+  @JvmStatic
+  fun validPercent(value: Double?): Double = if (isValidPercent(value)) value!! else 100.0
+
+  /** Pace in percent of one full-time person, from (availability, load) pairs. */
+  @JvmStatic
+  fun rate(people: List<Pair<Double?, Double?>>): Double =
+    if (people.isEmpty()) 100.0 else people.sumOf { (availability, load) -> validPercent(availability) * validPercent(load) / 100.0 }
+
+  private fun validRate(value: Double?): Double? = value?.takeIf { it > 0 && it.isFinite() }
+
+  @JvmStatic
+  fun durationFor(work: Double, rate: Double): Int =
+    maxOf(1, ceil(work * 100.0 / (validRate(rate) ?: 100.0) - 1e-9).toInt())
+
+  fun workFor(duration: Int, rate: Double): Double = duration * (validRate(rate) ?: 100.0) / 100.0
+
+  fun formatState(duration: Int, rate: Double): String = "$duration@${formatNumber(rate)}"
+
+  /** 100.0 -> "100", 12.5 -> "12.5" (matches the script's formatting). */
+  @JvmStatic
+  fun formatNumber(x: Double): String =
+    if (x == Math.rint(x) && Math.abs(x) < 1e15) x.toLong().toString() else x.toString()
+
+  /** (duration, pace) from a state, or null if there is none. */
+  fun parseState(state: String?): Pair<Int, Double>? {
+    val match = state?.trim()?.let { STATE.matchEntire(it) } ?: return null
+    val duration = match.groupValues[1].toIntOrNull() ?: return null
+    val rate = validRate(match.groupValues[2].toDoubleOrNull()) ?: return null
+    return duration to rate
+  }
+
+  fun sameNumber(a: Double?, b: Double?): Boolean =
+    if (a == null || b == null) a == b else abs(a - b) <= 1e-9 * maxOf(1.0, abs(a))
+
+  fun sameState(a: String?, b: String?): Boolean {
+    val pa = parseState(a)
+    val pb = parseState(b)
+    return if (pa == null || pb == null) a == b else pa.first == pb.first && sameNumber(pa.second, pb.second)
+  }
+
+  fun apply(duration: Int, work: Double?, state: String?, rate: Double, isComplete: Boolean): Result {
+    val pace = validRate(rate) ?: 100.0
+    val last = parseState(state)
+    val lastPace = last?.second ?: pace
+
+    var base = work?.takeIf { it > 0 && it.isFinite() }
+    if (base == null || (last != null && duration != last.first)) {
+      base = workFor(duration, lastPace)
+    }
+    var newDuration = durationFor(base, pace)
+    if (isComplete && newDuration != duration) {
+      // Finished work keeps its real length.
+      newDuration = duration
+      base = workFor(duration, pace)
+    }
+    return Result(newDuration, base, formatState(newDuration, pace))
+  }
+}
+
+/** Localized texts of the part-time feature, with English fallbacks. */
+object PartTimeText {
+  @JvmStatic
+  fun text(key: String, fallback: String, vararg args: Any?): String {
+    val pattern = net.sourceforge.ganttproject.language.GanttLanguage.getInstance().getText(key) ?: fallback
+    return if (args.isEmpty()) pattern else java.text.MessageFormat.format(pattern, *args)
+  }
+
+  /** "Must be at least 10% and at most 100%", for availability and load. */
+  @JvmStatic
+  fun invalidPercent(): String = text("partTime.percent.invalid", "Must be at least 10% and at most 100%")
+
+  /**
+   * Tells the user that a typed availability or load was not accepted. Shown after the current event, so it
+   * doesn't interrupt a table that is finishing an edit.
+   */
+  @JvmStatic
+  fun warnInvalidPercent(what: String, value: Any?) {
+    val message = "$what: \"$value\" — ${invalidPercent()}"
+    try {
+      javafx.application.Platform.runLater {
+        javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.WARNING, message).also {
+          it.title = what
+          it.headerText = null
+        }.show()
+      }
+    } catch (e: IllegalStateException) {
+      GPLogger.log(message)  // no user interface (e.g. command line export)
+    }
+  }
+}
+
+private fun runOnSwingThread(code: () -> Unit) {
+  if (SwingUtilities.isEventDispatchThread()) code() else SwingUtilities.invokeLater(code)
+}
+
+/** Retries shortly, without spinning while a task stays in an edit (e.g. while its bar is being dragged). */
+private fun runOnSwingThreadSoon(code: () -> Unit) {
+  javax.swing.Timer(100) { code() }.apply {
+    isRepeats = false
+    start()
+  }
+}

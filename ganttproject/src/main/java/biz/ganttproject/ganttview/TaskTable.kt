@@ -1,5 +1,6 @@
 /*
 Copyright 2021 BarD Software s.r.o
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): a renamed custom column updates its header.
 
 This file is part of GanttProject, an open-source project management tool.
 
@@ -27,7 +28,9 @@ import biz.ganttproject.core.table.ColumnList.ColumnStub
 import biz.ganttproject.core.table.SelectionKeeper
 import biz.ganttproject.core.table.reload
 import biz.ganttproject.core.time.TimeDuration
+import biz.ganttproject.customproperty.CustomPropertyEvent
 import biz.ganttproject.customproperty.CustomPropertyHolder
+import biz.ganttproject.customproperty.CustomPropertyListener
 import biz.ganttproject.lib.fx.*
 import biz.ganttproject.task.TaskActions
 import biz.ganttproject.task.ancestors
@@ -269,6 +272,18 @@ class TaskTable(
         }
       }
     }
+    // A renamed custom column keeps its place in the table: only its header and its stored name change.
+    taskManager.customPropertyManager.addListener(object : CustomPropertyListener {
+      override fun customPropertyChange(event: CustomPropertyEvent) {
+        if (event.type == CustomPropertyEvent.EVENT_NAME_CHANGE) {
+          val def = event.definition ?: return
+          FXUtil.runLater {
+            columnList.columns().filter { it.id == def.id }.forEach { (it as? ColumnStub)?.name = def.name }
+            treeTable.columns.filter { (it.userData as? ColumnList.Column)?.id == def.id }.forEach { it.text = def.name }
+          }
+        }
+      }
+    })
     initNewTaskActor()
 
     filterManager.sync = { this.sync() }

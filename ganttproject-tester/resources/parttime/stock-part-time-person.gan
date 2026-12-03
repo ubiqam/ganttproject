@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="Part-time sample" company="" webLink="" view-date="2026-01-05" view-index="0" gantt-divider-location="300" resource-divider-location="300" version="3.4.3400" locale="en_US">
+    <description><![CDATA[Made-up sample plan for the part-time resources tests.]]></description>
+    <view zooming-state="default:2" id="gantt-chart"/>
+    <view id="resource-table"/>
+    <calendars>
+        <day-types>
+            <day-type id="0"/>
+            <day-type id="1"/>
+            <default-week id="1" name="default" sun="1" mon="0" tue="0" wed="0" thu="0" fri="0" sat="1"/>
+            <only-show-weekends value="false"/>
+            <overriden-day-types/>
+            <days/>
+        </day-types>
+    </calendars>
+    <tasks empty-milestones="true">
+        <taskproperties>
+        </taskproperties>
+            <task id="1" name="Design" meeting="false" start="2026-01-05" duration="10" complete="0" expand="true">
+                <depend id="2" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="2" name="Build" meeting="false" start="2026-01-19" duration="6" complete="0" expand="true">
+            </task>
+            <task id="3" name="Review" meeting="false" start="2026-01-05" duration="4" complete="0" expand="true">
+            </task>
+            <task id="4" name="Release" meeting="true" start="2026-02-02" duration="0" complete="0" expand="true">
+            </task>
+            <task id="5" name="Phase" meeting="false" start="2026-01-05" duration="3" complete="0" expand="true">
+                <task id="6" name="Docs" meeting="false" start="2026-01-05" duration="3" complete="0" expand="true">
+            </task>
+            </task>
+    </tasks>
+    <resources>
+        <custom-property-definition id="rcp0" name="Availability %" type="int" default-value="100"/>
+        <resource id="0" name="Alice" function="Default:1" contacts="" phone="">
+        </resource>
+        <resource id="1" name="Bob" function="Default:1" contacts="" phone="">
+            <custom-property definition-id="rcp0" value="50"/>
+        </resource>
+        <resource id="2" name="Carol" function="Default:1" contacts="" phone="">
+        </resource>
+    </resources>
+    <allocations>
+        <allocation task-id="1" resource-id="0" function="Default:1" responsible="true" load="100.0"/>
+        <allocation task-id="2" resource-id="0" function="Default:1" responsible="true" load="50.0"/>
+        <allocation task-id="2" resource-id="1" function="Default:1" responsible="false" load="50.0"/>
+        <allocation task-id="6" resource-id="2" function="Default:1" responsible="true" load="100.0"/>
+    </allocations>
+    <vacations/>
+    <previous/>
+    <roles roleset-name="Default"/>
+</project>
