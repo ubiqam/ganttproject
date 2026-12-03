@@ -83,27 +83,27 @@ changes. The installers show a shorter version, e.g. 3.4.1, because macOS and Wi
 
 ## For developers
 
-You need [Git](https://git-scm.com) and a JDK 21 that includes JavaFX, such as
-[Liberica JDK 21 Full](https://bell-sw.com/pages/downloads/) (the releases are built with the version named in
-`ubiqam/LIBERICA_VERSION`). You don't need to install Gradle: `./gradlew` downloads the right version. These
-steps replace "Check out, build and run" in the official README below, which is about the official repository.
+Requirements:
+- Git;
+- a JDK 21 that includes JavaFX.
 
-1. Clone the repository with its translations (a submodule):
+Gradle itself is not required: the repository's `./gradlew` provides it. The "Check out, build and run" section of
+the official README below is about the official repository; for this one:
+
+1. Clone it with its translations (a submodule):
    `git clone --recurse-submodules https://github.com/ubiqam/ganttproject.git`
    (in a clone made without them: `git submodule update --init`).
 2. Build the app and run all the tests: `./gradlew build`
 3. Start the app: `./gradlew runApp`
-4. To edit the code, open the folder in [IntelliJ IDEA](https://www.jetbrains.com/idea/), which imports the Gradle
-   project, and choose the JDK above as the project's JDK. VS Code with the Extension Pack for Java works too, but
-   it has little support for Kotlin, in which much of GanttProject (and the part-time resources) is written.
 
 Branches: `ubi-master` (the default branch) is GanttProject Ubiqam; `master` is a copy of the official
 GanttProject.
 
 To make a change, create a branch from `ubi-master`, check that `./gradlew build` passes, and open a pull request
 against `ubi-master`; the tests then run on Linux, Windows and macOS. As the GPL requires, each file you change
-says so in its header ("Modified by Ubiqam in <year> (GanttProject Ubiqam edition): <what>"), and [UBIQAM-CHANGES.md](UBIQAM-CHANGES.md) lists
-every change. [TESTING.md](TESTING.md) lists what to check by hand before a release.
+says so in its header ("Modified by Ubiqam in <year> (GanttProject Ubiqam edition): <what>"), and
+[UBIQAM-CHANGES.md](UBIQAM-CHANGES.md) lists every change. [TESTING.md](TESTING.md) lists what to check by hand
+before a release.
 
 Releases are made by pushing a tag `ubiqam-<version>`, matching `ganttproject-builder/VERSION`: the installers
 are built and published with the source code, after all tests have passed. Running the "Ubiqam release" workflow

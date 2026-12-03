@@ -2,7 +2,7 @@
 
 ## Automatic tests
 
-`./gradlew build` builds the app and runs all tests (JDK 21 with JavaFX, e.g. Liberica JDK Full). They run on
+`./gradlew build` builds the app and runs all tests (it needs a JDK 21 that includes JavaFX). They run on
 Linux, Windows and macOS for every push and pull request to `ubi-master`, and before every release
 (`.github/workflows/ubiqam-tests.yml`). Each release also installs its Linux package on Ubuntu 22.04 and
 24.04 and opens a project with it (`ubiqam/smoke-test-lin.sh`). The part-time resources are tested by:
