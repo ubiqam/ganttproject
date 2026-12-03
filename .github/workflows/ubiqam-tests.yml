@@ -1,0 +1,51 @@
+# Copyright 2026 Ubiqam. Part of GanttProject Ubiqam, distributed under the GNU General Public License v3.
+#
+# Builds GanttProject Ubiqam and runs all its tests on Linux, Windows and macOS: for every push to ubi-master,
+# every pull request to it, and before every release (ubiqam-release.yml).
+name: Ubiqam tests
+
+on:
+  push:
+    branches: [ubi-master]
+  pull_request:
+    branches: [ubi-master]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux-amd64
+          - os: windows-latest
+            platform: windows-amd64
+          - os: macos-latest
+            platform: macos-aarch64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/ubiqam-setup-jdk
+        with:
+          platform: ${{ matrix.platform }}
+      - name: Build and test (Linux, on a virtual display)
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y xvfb && xvfb-run ./gradlew --no-daemon build
+      - name: Build and test
+        if: runner.os != 'Linux'
+        shell: bash
+        run: ./gradlew --no-daemon build
+      - name: Keep the test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-${{ matrix.platform }}
+          path: '**/build/reports/tests/'

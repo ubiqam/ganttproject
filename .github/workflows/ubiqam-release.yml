@@ -1,0 +1,148 @@
+# Copyright 2026 Ubiqam. Part of GanttProject Ubiqam, distributed under the GNU General Public License v3.
+#
+# Publishes a release of GanttProject Ubiqam when a tag ubiqam-<VERSION> is pushed, VERSION being the content of
+# ganttproject-builder/VERSION (e.g. tag ubiqam-3.4.3400.1). All tests must pass first. The release has:
+# - the installers: Windows (MSI) and macOS (Apple silicon and Intel disk images), unsigned;
+# - the complete source code of this version, including the translations submodule (GPL v3, section 6);
+# - the source code of the third-party libraries included in the installers;
+# - the source code of the Java runtime included in the installers (Liberica JDK Full, GPL v2 + Classpath Exception).
+name: Ubiqam release
+
+on:
+  push:
+    tags: ['ubiqam-*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        name: Check that the tag matches VERSION
+        run: |
+          VERSION=$(tr -d '[:space:]' < ganttproject-builder/VERSION)
+          if [ "$GITHUB_REF_NAME" != "ubiqam-$VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match ganttproject-builder/VERSION ($VERSION): the tag must be ubiqam-$VERSION"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: check
+    uses: ./.github/workflows/ubiqam-tests.yml
+
+  macos:
+    needs: [check, tests]
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            platform: macos-aarch64
+          - os: macos-15-intel
+            platform: macos-amd64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/ubiqam-setup-jdk
+        with:
+          platform: ${{ matrix.platform }}
+      - name: Build GanttProject
+        run: ./gradlew --no-daemon distbin
+      - name: List the third-party libraries
+        run: python3 ubiqam/third_party.py ganttproject-builder/dist-bin build/third-party
+      - name: Build GanttProject Ubiqam.app and its disk image
+        run: |
+          ubiqam/package-mac.sh
+          "build/GanttProject Ubiqam.app/Contents/MacOS/GanttProject" -version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.platform }}
+          path: build/ganttproject-ubiqam-*.dmg
+          if-no-files-found: error
+
+  windows:
+    needs: [check, tests]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/ubiqam-setup-jdk
+        with:
+          platform: windows-amd64
+      - name: Build GanttProject
+        shell: bash
+        run: ./gradlew --no-daemon distbin
+      - name: List the third-party libraries
+        shell: bash
+        run: python ubiqam/third_party.py ganttproject-builder/dist-bin build/third-party
+      - name: Build the MSI installer
+        shell: cmd
+        run: ubiqam\package-win.bat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-windows-amd64
+          path: build/ganttproject-ubiqam-*.msi
+          if-no-files-found: error
+
+  sources:
+    needs: check
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Source code of this version, with the translations submodule
+        run: |
+          mkdir -p dist
+          git ls-files --recurse-submodules -z \
+            | tar --null -T - --transform "s,^,ganttproject-ubiqam-$VERSION/," -czf "dist/ganttproject-ubiqam-$VERSION-source.tar.gz"
+      - name: Source code of the Java runtime
+        run: |
+          LIBERICA=$(tr -d '[:space:]' < ubiqam/LIBERICA_VERSION)
+          FILE="bellsoft-jdk${LIBERICA}-src-full.tar.gz"
+          curl -fsSL --retry 3 -o "dist/java-runtime-liberica-jdk-${LIBERICA/+/-}-full-source.tar.gz" \
+            "https://github.com/bell-sw/Liberica/releases/download/${LIBERICA//+/%2B}/${FILE//+/%2B}"
+      - uses: ./.github/actions/ubiqam-setup-jdk
+        with:
+          platform: linux-amd64
+      - name: Source code of the third-party libraries
+        run: |
+          ./gradlew --no-daemon distbin
+          python3 ubiqam/third_party.py ganttproject-builder/dist-bin dist
+          cp ganttproject-builder/dist-bin/THIRD-PARTY-NOTICES.md dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sources
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: [check, macos, windows, sources]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the GitHub release
+        run: |
+          ls -l dist
+          sed "s/@VERSION@/$VERSION/g" ubiqam/release-notes.md > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
+            --title "GanttProject Ubiqam $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

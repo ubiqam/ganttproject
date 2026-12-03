@@ -1,0 +1,32 @@
+# Copyright 2026 Ubiqam. Part of GanttProject Ubiqam, distributed under the GNU General Public License v3.
+name: Set up Liberica JDK Full for GanttProject Ubiqam
+description: >
+  Installs the exact Liberica JDK Full (with JavaFX) named in ubiqam/LIBERICA_VERSION. Its runtime is bundled
+  into the installers, and each release publishes the source code of this very version.
+inputs:
+  platform:
+    description: linux-amd64, macos-aarch64, macos-amd64 or windows-amd64
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Download Liberica JDK Full
+      shell: bash
+      run: |
+        LIBERICA=$(tr -d '[:space:]' < ubiqam/LIBERICA_VERSION)
+        case "${{ inputs.platform }}" in windows-*) EXT=zip ;; *) EXT=tar.gz ;; esac
+        FILE="bellsoft-jdk${LIBERICA}-${{ inputs.platform }}-full.${EXT}"
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/$FILE" \
+          "https://github.com/bell-sw/Liberica/releases/download/${LIBERICA//+/%2B}/${FILE//+/%2B}"
+        echo "UBIQAM_JDK_FILE=$RUNNER_TEMP/$FILE" >> "$GITHUB_ENV"
+        # setup-java wants a SemVer version: 21.0.13.1+5 -> 21.0.13
+        echo "UBIQAM_JDK_VERSION=$(echo "${LIBERICA%%+*}" | cut -d. -f1-3)" >> "$GITHUB_ENV"
+    - uses: actions/setup-java@v6
+      with:
+        distribution: jdkfile
+        jdkFile: ${{ env.UBIQAM_JDK_FILE }}
+        java-version: ${{ env.UBIQAM_JDK_VERSION }}
+        cache: gradle
+    - name: Print Java version
+      shell: bash
+      run: java -version
