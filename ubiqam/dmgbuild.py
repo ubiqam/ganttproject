@@ -6,11 +6,12 @@
 # ubiqam/package-mac.sh gives the paths: dmgbuild -s ubiqam/dmgbuild.py -D app=... -D sample=... -D license=...
 import os.path
 
-app = defines["app"]
-sample = defines["sample"]
-license = defines["license"]
+# (The names below must not be dmgbuild settings: "license", for example, is a license agreement to accept.)
+app_path = defines["app"]
+sample_path = defines["sample"]
+license_path = defines["license"]
 
-files = [app, sample, license]
+files = [app_path, sample_path, license_path]
 symlinks = {"Applications": "/Applications"}
 icon = "build-cfg/ganttproject.icns"
 background = "build-cfg/dmg-background.png"
@@ -26,8 +27,8 @@ icon_size = 96
 text_size = 14
 # Centres of the icons; the arrow of the background is in the middle of the window.
 icon_locations = {
-    os.path.basename(app): (128, 256),
+    os.path.basename(app_path): (128, 256),
     "Applications": (384, 256),
-    os.path.basename(sample): (128, 430),
-    os.path.basename(license): (384, 430),
+    os.path.basename(sample_path): (128, 430),
+    os.path.basename(license_path): (384, 430),
 }
