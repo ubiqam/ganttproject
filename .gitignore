@@ -11,3 +11,5 @@ ganttproject-builder/runtime
 
 # GanttProject Ubiqam: a local folder for trials, never part of the repository
 /work/
+# GanttProject Ubiqam: folder settings of the macOS Finder
+.DS_Store
