@@ -6,6 +6,21 @@ Modifications Copyright (C) 2026 Ubiqam, under the same license as GanttProject 
 
 Base: official GanttProject 3.4.3400 (tag `ganttproject-3.4.3400`, commit 1ab8fd8e).
 
+## 2026-12 — GanttProject Ubiqam 3.4.3400.2
+
+No change to the app itself; changes to the repository:
+
+Modified:
+- `ganttproject-builder/VERSION`: 3.4.3400.2.
+- `README.md`: a section for developers.
+- `TESTING.md`: the requirement for building is stated without naming a JDK.
+- `.gitignore`: ignores `work/`, a local folder for trials, the `.DS_Store` files of the macOS Finder, the
+  `bin/` folders into which IDEs compile each module, and Python's `__pycache__` folders.
+- `.gitmodules`: files which the build or an IDE adds in the translations submodule are not shown as changes.
+
+Removed:
+- `ubiqam/__pycache__/third_party.cpython-314.pyc`, a Python cache file added by mistake.
+
 ## 2026-12 — GanttProject Ubiqam 3.4.3400.1
 
 ### Part-time resources
@@ -71,6 +86,3 @@ Added:
 Modified:
 - `build-bin/package-win.bat`: the name, vendor and update folders can be set by the build (unchanged by
   default).
-- `.gitignore`: ignores `work/`, a local folder for trials, the `.DS_Store` files of the macOS Finder, the
-  `bin/` folders into which IDEs compile each module, and Python's `__pycache__` folders.
-- `.gitmodules`: files which the build or an IDE adds in the translations submodule are not shown as changes.
