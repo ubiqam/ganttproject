@@ -4,7 +4,8 @@
 
 `./gradlew build` builds the app and runs all tests (JDK 21 with JavaFX, e.g. Liberica JDK Full). They run on
 Linux, Windows and macOS for every push and pull request to `ubi-master`, and before every release
-(`.github/workflows/ubiqam-tests.yml`). The part-time resources are tested by:
+(`.github/workflows/ubiqam-tests.yml`). Each release also installs its Linux package on Ubuntu 22.04 and
+24.04 and opens a project with it (`ubiqam/smoke-test-lin.sh`). The part-time resources are tested by:
 
 - `PartTimeSchedulerTest`: the rule (Duration = Work ÷ pace) and how the app applies it to tasks and people;
 - `PartTimeFilesTest`: real project files, read, opened and saved as in the app: the made-up sample projects in
@@ -15,7 +16,8 @@ Linux, Windows and macOS for every push and pull request to `ubi-master`, and be
 ## By hand, before publishing a release
 
 The tests can't click through the app or run the installers. Check these on a Windows PC and on a Mac (on both
-Apple silicon and Intel if possible), with the installers of the release candidate. Use a made-up project, not a
+Apple silicon and Intel if possible), and on Linux if possible, with the installers of the release candidate. The
+"Ubiqam release" workflow, run by hand, builds them without publishing anything. Use a made-up project, not a
 real one.
 
 ### Install
@@ -24,6 +26,8 @@ real one.
       warns; GanttProject Ubiqam is in the Start menu and on the desktop.
 - [ ] macOS: the disk image opens; the app can be dragged to Applications; "Open Anyway" in Privacy & Security
       opens it, and later it opens normally.
+- [ ] Linux: `sudo apt install ./ganttproject-ubiqam-<version>-amd64.deb` works; GanttProject Ubiqam is in the
+      applications menu; `sudo apt remove ganttproject-ubiqam` removes it. The archive runs on another distribution.
 - [ ] With the official GanttProject installed too, both open, and each shows its own name.
 - [ ] A newer installer replaces the older version (Windows: one entry in Installed apps).
 - [ ] Uninstall removes the app and leaves the official GanttProject working.

@@ -9,11 +9,15 @@ for what it does.
 | Windows | `ganttproject-ubiqam-@VERSION@.msi` |
 | Mac with Apple silicon (M1 and later) | `ganttproject-ubiqam-@VERSION@-silicon.dmg` |
 | Mac with Intel | `ganttproject-ubiqam-@VERSION@-intel.dmg` |
+| Ubuntu, Debian, Linux Mint (64-bit PC) | `ganttproject-ubiqam-@VERSION@-amd64.deb` |
+| Other Linux (64-bit PC) | `ganttproject-ubiqam-@VERSION@-linux-x64.tar.gz` |
 
 The installers are not signed with a paid Apple or Microsoft certificate:
 - Windows: if it says "Windows protected your PC", click **More info**, then **Run anyway**.
 - macOS: drag the app to Applications and open it; when macOS says it can't verify it, click **Done**, then
   go to **System Settings → Privacy & Security** and click **Open Anyway**.
+- Linux: `sudo apt install ./ganttproject-ubiqam-@VERSION@-amd64.deb`, then open it from the applications menu;
+  or extract the archive and run `bin/GanttProject Ubiqam` in it.
 
 Details are in the [README](https://github.com/ubiqam/ganttproject#install).
 

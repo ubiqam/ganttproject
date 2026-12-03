@@ -2,15 +2,18 @@
 #
 # Publishes a release of GanttProject Ubiqam when a tag ubiqam-<VERSION> is pushed, VERSION being the content of
 # ganttproject-builder/VERSION (e.g. tag ubiqam-3.4.3400.1). All tests must pass first. The release has:
-# - the installers: Windows (MSI) and macOS (Apple silicon and Intel disk images), unsigned;
+# - the installers: Windows (MSI), macOS (Apple silicon and Intel disk images), Linux (Debian package and
+#   archive), unsigned;
 # - the complete source code of this version, including the translations submodule (GPL v3, section 6);
 # - the source code of the third-party libraries included in the installers;
 # - the source code of the Java runtime included in the installers (Liberica JDK Full, GPL v2 + Classpath Exception).
+# Run by hand (workflow_dispatch), it builds and checks everything but publishes nothing: a rehearsal.
 name: Ubiqam release
 
 on:
   push:
     tags: ['ubiqam-*']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,7 +29,7 @@ jobs:
         name: Check that the tag matches VERSION
         run: |
           VERSION=$(tr -d '[:space:]' < ganttproject-builder/VERSION)
-          if [ "$GITHUB_REF_NAME" != "ubiqam-$VERSION" ]; then
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "ubiqam-$VERSION" ]; then
             echo "::error::Tag $GITHUB_REF_NAME doesn't match ganttproject-builder/VERSION ($VERSION): the tag must be ubiqam-$VERSION"
             exit 1
           fi
@@ -92,6 +95,63 @@ jobs:
           path: build/ganttproject-ubiqam-*.msi
           if-no-files-found: error
 
+  linux:
+    needs: [check, tests]
+    # The oldest available Ubuntu, so that the package's dependencies exist on older and newer systems.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/ubiqam-setup-jdk
+        with:
+          platform: linux-amd64
+      - name: Build GanttProject
+        run: ./gradlew --no-daemon distbin
+      - name: List the third-party libraries
+        run: python3 ubiqam/third_party.py ganttproject-builder/dist-bin build/third-party
+      - name: Build the Debian package and the archive
+        run: |
+          sudo apt-get install -y fakeroot
+          ubiqam/package-lin.sh
+          dpkg-deb --info build/ganttproject-ubiqam-*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-linux-amd64
+          path: |
+            build/ganttproject-ubiqam-*.deb
+            build/ganttproject-ubiqam-*-linux-x64.tar.gz
+          if-no-files-found: error
+
+  linux-check:
+    needs: linux
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer-linux-amd64
+          path: dist
+      - name: Install the Debian package and open a project with it
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb desktop-file-utils ./dist/ganttproject-ubiqam-*.deb
+          DESKTOP=$(dpkg -L ganttproject-ubiqam | grep '\.desktop$')
+          cat $DESKTOP
+          desktop-file-validate $DESKTOP
+          ls /usr/share/applications | grep ganttproject-ubiqam
+          ubiqam/smoke-test-lin.sh "/opt/ganttproject-ubiqam/bin/GanttProject Ubiqam"
+          sudo apt-get remove -y ganttproject-ubiqam
+          test ! -e /opt/ganttproject-ubiqam
+      - name: Open a project with the app from the archive
+        run: |
+          mkdir archive
+          tar -C archive -xzf dist/ganttproject-ubiqam-*-linux-x64.tar.gz
+          ubiqam/smoke-test-lin.sh "$(echo archive/ganttproject-ubiqam-*)/bin/GanttProject Ubiqam"
+
   sources:
     needs: check
     runs-on: ubuntu-latest
@@ -127,7 +187,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [check, macos, windows, sources]
+    if: github.ref_type == 'tag'
+    needs: [check, macos, windows, linux, linux-check, sources]
     runs-on: ubuntu-latest
     permissions:
       contents: write

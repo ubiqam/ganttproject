@@ -30,8 +30,8 @@ GanttProject Ubiqam installs next to the official GanttProject, if you have it, 
 It doesn't download official GanttProject updates: new versions of this edition are published on the
 releases page.
 
-The installers are not signed with a paid Apple or Microsoft certificate, so your computer warns you the first
-time you open them.
+The Windows and Mac installers are not signed with a paid Microsoft or Apple certificate, so Windows and macOS
+warn you the first time you open them.
 
 ### Windows
 
@@ -55,7 +55,25 @@ You only need to do this once. Alternatively, in Terminal:
 
 ### Linux
 
-There is no installer for Linux. You can build the app from source, as described below.
+For 64-bit PCs (x86-64).
+
+On Ubuntu, Debian, Linux Mint and other Debian-based systems:
+
+1. Download `ganttproject-ubiqam-<version>-amd64.deb`.
+2. In a terminal, in the folder where you downloaded it, run
+   `sudo apt install ./ganttproject-ubiqam-<version>-amd64.deb` (with the actual version).
+3. Open **GanttProject Ubiqam** from the applications menu (Office).
+
+A newer version installs the same way and replaces the older one. To uninstall:
+`sudo apt remove ganttproject-ubiqam`.
+
+On other distributions:
+
+1. Download `ganttproject-ubiqam-<version>-linux-x64.tar.gz` and extract it:
+   `tar -xzf ganttproject-ubiqam-<version>-linux-x64.tar.gz`
+2. Start the app: `"ganttproject-ubiqam-<version>/bin/GanttProject Ubiqam"`
+
+The folder holds everything the app needs; to uninstall, delete it.
 
 ## Versions
 
@@ -71,7 +89,8 @@ changes. The installers show a shorter version, e.g. 3.4.1, because macOS and Wi
 * Tests: `./gradlew build` runs all tests; they also run on Linux, Windows and macOS for every change to
   `ubi-master`. [TESTING.md](TESTING.md) lists what to check by hand before a release.
 * Releases: pushing a tag `ubiqam-<version>`, matching `ganttproject-builder/VERSION`, builds the installers
-  and publishes them with the source code, after all tests have passed.
+  and publishes them with the source code, after all tests have passed. Running the "Ubiqam release" workflow
+  by hand builds and checks everything without publishing.
 
 ## License
 

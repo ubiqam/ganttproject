@@ -24,7 +24,7 @@ runs:
     - uses: actions/setup-java@v6
       with:
         distribution: jdkfile
-        jdkFile: ${{ env.UBIQAM_JDK_FILE }}
+        jdk-file: ${{ env.UBIQAM_JDK_FILE }}
         java-version: ${{ env.UBIQAM_JDK_VERSION }}
         cache: gradle
     - name: Print Java version

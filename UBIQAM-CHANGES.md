@@ -60,8 +60,9 @@ Added:
 - `.github/workflows/ubiqam-tests.yml`, `.github/workflows/ubiqam-release.yml`,
   `.github/actions/ubiqam-setup-jdk/action.yml`: tests on Linux, Windows and macOS; releases with installers and
   all source code.
-- `ubiqam/package-mac.sh`, `ubiqam/package-win.bat`: installers of GanttProject Ubiqam, which install next to
-  the official GanttProject.
+- `ubiqam/package-mac.sh`, `ubiqam/package-win.bat`, `ubiqam/package-lin.sh`: installers of GanttProject
+  Ubiqam, which install next to the official GanttProject.
+- `ubiqam/smoke-test-lin.sh`: checks the Linux installers.
 - `ubiqam/third_party.py`: the list of the third-party libraries in the installers, and their source code.
 - `ubiqam/LIBERICA_VERSION`: the Java runtime included in the installers.
 - `ubiqam/release-notes.md`: the text of each release.
