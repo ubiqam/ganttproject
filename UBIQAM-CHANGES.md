@@ -71,6 +71,6 @@ Added:
 Modified:
 - `build-bin/package-win.bat`: the name, vendor and update folders can be set by the build (unchanged by
   default).
-- `.gitignore`: ignores `work/`, a local folder for trials, the `.DS_Store` files of the macOS Finder, and the
-  `bin/` folders into which IDEs compile each module.
+- `.gitignore`: ignores `work/`, a local folder for trials, the `.DS_Store` files of the macOS Finder, the
+  `bin/` folders into which IDEs compile each module, and Python's `__pycache__` folders.
 - `.gitmodules`: files which the build or an IDE adds in the translations submodule are not shown as changes.

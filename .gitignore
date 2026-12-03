@@ -15,3 +15,5 @@ ganttproject-builder/runtime
 .DS_Store
 # GanttProject Ubiqam: what IDEs compile into each module
 /*/bin/
+# GanttProject Ubiqam: Python's cache of the scripts in ubiqam/
+__pycache__/
