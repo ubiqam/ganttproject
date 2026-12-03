@@ -129,18 +129,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # A server, without a desktop menu: the package installs anyway.
           - os: ubuntu-22.04
-            desktop: false
-          # As on a desktop: the app is added to the applications menu.
           - os: ubuntu-24.04
-            desktop: true
           - os: ubuntu-latest
             container: debian:12
-            desktop: true
           - os: ubuntu-latest
             container: debian:13
-            desktop: true
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
     steps:
@@ -153,18 +147,15 @@ jobs:
         run: |
           SUDO=$(command -v sudo || true)
           $SUDO apt-get update
-          $SUDO apt-get install -y xvfb xauth desktop-file-utils xdg-utils
-          if ${{ matrix.desktop }}; then $SUDO mkdir -p /etc/xdg/menus; fi
+          $SUDO apt-get install -y xvfb xauth desktop-file-utils
           $SUDO apt-get install -y ./dist/ganttproject-ubiqam-*.deb
-          DESKTOP=$(dpkg -L ganttproject-ubiqam | grep '\.desktop$')
-          cat "$DESKTOP"
-          desktop-file-validate "$DESKTOP"
-          MENU="find /usr/share/applications /usr/local/share/applications -name ganttproject-ubiqam*"
-          if ${{ matrix.desktop }}; then $MENU 2>/dev/null | grep .; fi
+          MENU=/usr/share/applications/ganttproject-ubiqam.desktop
+          cat $MENU
+          desktop-file-validate $MENU
           ubiqam/smoke-test-lin.sh "/opt/ganttproject-ubiqam/bin/GanttProject Ubiqam"
           $SUDO apt-get remove -y ganttproject-ubiqam
           test ! -e /opt/ganttproject-ubiqam
-          if [ -n "$($MENU 2>/dev/null)" ]; then echo "::error::The menu entry was not removed"; exit 1; fi
+          test ! -e $MENU
       - name: Open a project with the app from the archive
         run: |
           mkdir archive

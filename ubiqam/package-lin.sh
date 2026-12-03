@@ -107,7 +107,8 @@ done
 
 # ubiqam/linux holds the package's control file and scripts, in place of jpackage's own: its dependencies are
 # the libraries the app uses, by names which exist on Debian and Ubuntu, old and new (jpackage would list every
-# library of the build system, by its names there); and it installs without a desktop menu too.
+# library of the build system, by its names there); its scripts add the app to the applications menu in a way
+# which works on every desktop.
 echo "Building the Debian package"
 rm -f "${OUTPUT}"/${PACKAGE}_*.deb
 jpackage --type deb \

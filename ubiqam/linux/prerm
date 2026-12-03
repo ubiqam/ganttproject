@@ -1,17 +1,17 @@
 #!/bin/sh
 # Copyright 2026 Ubiqam. Part of GanttProject Ubiqam, distributed under the GNU General Public License v3.
 #
-# Runs before the Debian package of GanttProject Ubiqam is removed or upgraded: removes the app from the
-# applications menu. ubiqam/package-lin.sh gives it to jpackage, which puts its commands in place of
-# DESKTOP_COMMANDS_UNINSTALL. Unlike jpackage's own script, it doesn't fail on a system without a desktop menu.
+# Runs before the Debian package of GanttProject Ubiqam is removed or upgraded (ubiqam/package-lin.sh gives it to
+# jpackage): removes the app from the applications menu, where ubiqam/linux/postinst added it.
 
 set -e
 
 case "$1" in
   remove|upgrade|deconfigure)
-    (
-DESKTOP_COMMANDS_UNINSTALL
-    ) || true
+    rm -f /usr/share/applications/ganttproject-ubiqam.desktop
+    if command -v update-desktop-database > /dev/null; then
+      update-desktop-database -q /usr/share/applications || true
+    fi
     ;;
 esac
 
