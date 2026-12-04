@@ -8,10 +8,11 @@ Linux, Windows and macOS for every push and pull request to `ubi-master`, and be
 24.04 and opens a project with it (`ubiqam/smoke-test-lin.sh`). The part-time resources are tested by:
 
 - `PartTimeSchedulerTest`: the rule (Duration = Work ÷ pace) and how the app applies it to tasks and people;
-- `PartTimeFilesTest`: real project files, read, opened and saved as in the app: the made-up sample projects in
+- `PartTimeFilesTest`: real project files, read, opened and saved as in the app, with the app's project
+  database (an error shown while opening fails the test): the made-up sample projects in
   `ganttproject-tester/resources/parttime/` (a stock GanttProject file, one with a part-time person, one of the
   first part-time version);
-- `UbiqamBannerTest`: the banner of the main window.
+- `UbiqamBannerTest`: the Ubiqam banner, as printed above exported charts.
 
 ## By hand, before publishing a release
 
@@ -37,7 +38,8 @@ real one.
 - [ ] The main window shows the GanttProject and Ubiqam banner, sharp.
 - [ ] Help → About shows version `<version>`, says it's a modified version by Ubiqam, and links to the source code.
 - [ ] No message about GanttProject updates appears.
-- [ ] Open a project made in the official GanttProject: no date changes; the task table has "Work (days)";
+- [ ] Open a project made in the official GanttProject: no error appears; no date changes; the task table has
+      "Work (days)";
       the app asks to save it when closing.
 - [ ] Resource properties: set a person's Availability % to 50; the durations of their tasks double
       (when they work alone at 100% load). Values below 10 or above 100 are refused.
@@ -46,6 +48,6 @@ real one.
 - [ ] Assign a second person to a task in its properties: the duration shown changes before you press OK.
 - [ ] Load (in the task's Resources tab or the resource's Assignments) below 10 or above 100 is refused.
 - [ ] Save, close and open again: nothing changes and the app doesn't ask to save.
-- [ ] Change the duration of a task in the official GanttProject, save, open in GanttProject Ubiqam: the
-      task keeps the new duration and its work is updated.
+- [ ] Change the duration of a task in the official GanttProject, save, open in GanttProject Ubiqam: no error
+      appears; the task keeps the new duration and its work is updated.
 - [ ] Export to PDF, PNG and CSV works.

@@ -277,6 +277,15 @@ abstract class GanttProjectBase implements IGanttProject, UIFacade {
 
       @Override
       public void projectChangedOnOpen() {
+        // The tables were filled before the project was changed, and don't follow changes made outside of an edit.
+        javafx.application.Platform.runLater(() -> {
+          try {
+            myTaskTableSupplier.get().getTreeTable().refresh();
+            myResourceTableSupplier.get().getTreeTable().refresh();
+          } catch (Exception e) {
+            GPLogger.log(e);
+          }
+        });
         // Opening a file clears its "modified" mark right after the open event, so it is set a little later:
         // the upgraded project is then saved (with its format flag) or the user is asked to save it.
         javax.swing.Timer timer = new javax.swing.Timer(1500, e -> setModified());
@@ -339,6 +348,8 @@ abstract class GanttProjectBase implements IGanttProject, UIFacade {
     myUndoManager.addUndoableEditListener(myTaskManager.createUndoableEditListener());
     myProjectUIFacade = new ProjectUIFacadeImpl(stage, myUIFacade, myDocumentManager, myUndoManager, myProjectImpl);
     databaseProxy.setProjectOpenActivityFactory(myProjectUIFacade.getProjectOpenActivityFactory());
+    // The part-time upgrade and recalculation of an opened project wait until the project database is ready.
+    myProjectUIFacade.getProjectOpenActivityFactory().addBuilder(partTimeScheduler.createProjectOpenActivityBuilder());
 
     myRssChecker = new RssFeedChecker(myUIFacade);
     myUIFacade.addOptions(myRssChecker.getUiOptions());

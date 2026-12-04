@@ -431,6 +431,8 @@ class PartTimeSchedulerTest {
     val project = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(IGanttProject::class.java)) { _, _, _ -> null }
     val barrier = Barrier<IGanttProject> { code -> code(project as IGanttProject) }
     s.createProjectEventListener().projectOpened(entrance, barrier)
+    assertEquals(0, changed)  // nothing is done until the opening is complete
+    s.completeOpen()
     return changed
   }
 

@@ -6,6 +6,24 @@ Modifications Copyright (C) 2026 Ubiqam, under the same license as GanttProject 
 
 Base: official GanttProject 3.4.3400 (tag `ganttproject-3.4.3400`, commit 1ab8fd8e).
 
+## 2026-12 — GanttProject Ubiqam 3.4.3400.4
+
+Fixed:
+- Opening a project showed an error for each task ("Column ... not found"): the part-time recalculation of an
+  opened project ran before the application had rebuilt its project database. It now runs when the opening is
+  complete.
+- The window showed the official GanttProject strip above the tables instead of the Ubiqam banner.
+
+Modified:
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/task/PartTimeScheduler.kt`,
+  `ganttproject/src/main/java/net/sourceforge/ganttproject/GanttProjectBase.java`: the upgrade and
+  recalculation of an opened project wait until the opening is complete; the tables are then redrawn, so that
+  they show the new values.
+- `ganttproject/src/main/java/biz/ganttproject/app/ViewPane.kt`: the Ubiqam banner above the tables.
+- `ganttproject-tester/test/net/sourceforge/ganttproject/task/PartTimeFilesTest.kt`,
+  `PartTimeSchedulerTest.kt`: the sample files are opened as in the application, with its project database.
+- `ganttproject-builder/VERSION`: 3.4.3400.4.
+
 ## 2026-12 — GanttProject Ubiqam 3.4.3400.3
 
 The app itself is unchanged; the macOS disk image now opens as a small window with the app, an arrow and the

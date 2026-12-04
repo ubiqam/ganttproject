@@ -27,6 +27,7 @@ import biz.ganttproject.customproperty.CustomPropertyHolder
 import net.sourceforge.ganttproject.GPLogger
 import net.sourceforge.ganttproject.ProjectEventListener
 import net.sourceforge.ganttproject.IGanttProject
+import net.sourceforge.ganttproject.ProjectOpenStateMachineBuilder
 import net.sourceforge.ganttproject.document.Document
 import net.sourceforge.ganttproject.resource.HumanResource
 import net.sourceforge.ganttproject.resource.HumanResourceManager
@@ -66,6 +67,8 @@ class PartTimeScheduler @JvmOverloads constructor(
   private val queue = LinkedHashSet<Task>()
   private var isApplying = false
   private var isSuspended = false
+  /** A project was opened, and its upgrade and recalculation wait until the opening is complete, see [completeOpen]. */
+  private var isOpenPending = false
   /** Counts the changes this scheduler made to tasks and resources. */
   private var changeCount = 0
   private var isLaterScheduled = false
@@ -375,31 +378,20 @@ class PartTimeScheduler @JvmOverloads constructor(
   fun createProjectEventListener(): ProjectEventListener = object : ProjectEventListener.Stub() {
     override fun projectClosed() {
       isSuspended = true
+      isOpenPending = false
       queue.clear()
     }
 
     override fun projectCreated() {
+      isOpenPending = false
       isSuspended = false
     }
 
     override fun projectOpened(barrierRegistry: BarrierEntrance, barrier: Barrier<IGanttProject>) {
-      barrier.await {
-        isSuspended = false
-        val changesBefore = changeCount
-        // A file without the format flag (stock GanttProject, or the earlier Full-time days version) is upgraded:
-        // its durations are kept and the work is derived from them.
-        val isUpgrade = flagDef() == null
-        if (isUpgrade) upgrade()
-        // Brings a flagged file up to date if it was edited elsewhere (stock GanttProject, parttime.py).
-        recalculateAll()
-        if (isUpgrade || changeCount != changesBefore) {
-          try {
-            ui?.projectChangedOnOpen()
-          } catch (e: Exception) {
-            GPLogger.log(e)
-          }
-        }
-      }
+      // Nothing is changed yet: the application rebuilds its project database after this event, and a task
+      // changed before that fails to be stored there. The work is done by [completeOpen].
+      isSuspended = true
+      isOpenPending = true
     }
 
     override fun projectRestoring(completion: Barrier<Document>) {
@@ -408,6 +400,44 @@ class PartTimeScheduler @JvmOverloads constructor(
       completion.await {
         isSuspended = false
         queue.clear()
+      }
+    }
+  }
+
+  /**
+   * Upgrades and recalculates the project that was just opened. The application calls it when the opening is
+   * complete (see [createProjectOpenActivityBuilder]), so that the task tables and the project database are ready.
+   */
+  fun completeOpen() {
+    if (!isOpenPending) return
+    isOpenPending = false
+    isSuspended = false
+    val changesBefore = changeCount
+    // A file without the format flag (stock GanttProject, or the earlier Full-time days version) is upgraded:
+    // its durations are kept and the work is derived from them.
+    val isUpgrade = flagDef() == null
+    if (isUpgrade) upgrade()
+    // Brings a flagged file up to date if it was edited elsewhere (stock GanttProject, parttime.py).
+    recalculateAll()
+    if (isUpgrade || changeCount != changesBefore) {
+      try {
+        ui?.projectChangedOnOpen()
+      } catch (e: Exception) {
+        GPLogger.log(e)
+      }
+    }
+  }
+
+  /** Lets the application run [completeOpen] when it has finished opening a project. */
+  fun createProjectOpenActivityBuilder(): ProjectOpenStateMachineBuilder = { sm ->
+    sm.stateCompleted.await { modelThread { completeOpen() } }
+    // The opening failed: nothing is changed, the scheduler works again for the edits to come.
+    sm.stateFailed.await {
+      modelThread {
+        if (isOpenPending) {
+          isOpenPending = false
+          isSuspended = false
+        }
       }
     }
   }

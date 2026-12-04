@@ -1,5 +1,6 @@
 /*
  * Copyright 2024 BarD Software s.r.o., Dmitry Barashev.
+ * Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): the Ubiqam banner above the tables.
  *
  * This file is part of GanttProject, an opensource project management tool.
  *
@@ -239,7 +240,8 @@ fun createViewComponents(
   val defaultScaledHeight =
     (UIFacade.DEFAULT_LOGO.iconHeight * dpiOption.value / (1f * UIFacade.DEFAULT_DPI)).toInt()
   val imageView = ImageView().apply {
-    this.image = logoImage ?: Image(ViewPane::class.java.getResourceAsStream("/icons/big.png"))
+    // The Ubiqam banner, read from its address so that a high-resolution screen gets its double-size image.
+    this.image = logoImage ?: Image(ViewPane::class.java.getResource("/icons/ubiqam-banner.png")!!.toExternalForm())
     fitHeight = defaultScaledHeight.toDouble()
     isPreserveRatio = true
     isSmooth = true
@@ -251,6 +253,8 @@ fun createViewComponents(
     it.minHeight = defaultScaledHeight.toDouble()
     it.prefHeight = defaultScaledHeight.toDouble()
     it.maxHeight = defaultScaledHeight.toDouble()
+    // To the right of the banner the strip goes on in the banner's colour, as the official strip does.
+    if (logoImage == null) it.style = "-fx-background-color: #659a99;"
   }
 
   val table = tableBuilder()
