@@ -6,7 +6,7 @@ Modifications Copyright (C) 2026 Ubiqam, under the same license as GanttProject 
 
 Base: official GanttProject 3.4.3400 (tag `ganttproject-3.4.3400`, commit 1ab8fd8e).
 
-## Unreleased
+## 2026-12 — GanttProject Ubiqam 3.4.3400.5
 
 Added:
 - Selecting a task, in the table or in the chart, highlights its row across the chart: a light blue band with a
@@ -23,6 +23,7 @@ Modified:
   and is redrawn when it changes.
 - `ganttproject-tester/test/net/sourceforge/ganttproject/chart/TaskRendererImplTest.java`: tests of the
   highlight, and that a selected task's bar can still be clicked.
+- `ganttproject-builder/VERSION`: 3.4.3400.5.
 
 ## 2026-12 — GanttProject Ubiqam 3.4.3400.4
 
