@@ -1,5 +1,6 @@
 /*
 Copyright 2014 BarD Software s.r.o
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): tests of the highlighted row of a selected task.
 
 This file is part of GanttProject, an opensource project management tool.
 
@@ -29,12 +30,15 @@ import com.google.common.collect.Lists;
 import kotlin.jvm.functions.Function2;
 import net.sourceforge.ganttproject.TestSetupHelper;
 import net.sourceforge.ganttproject.chart.gantt.*;
+import net.sourceforge.ganttproject.chart.item.ChartItem;
+import net.sourceforge.ganttproject.chart.item.TaskRegularAreaChartItem;
 import net.sourceforge.ganttproject.gui.UIConfiguration;
 import net.sourceforge.ganttproject.task.Task;
 import net.sourceforge.ganttproject.task.TaskManager;
 import net.sourceforge.ganttproject.test.task.TaskTestCase;
 
 import java.awt.*;
+import java.awt.image.BufferedImage;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -185,20 +189,7 @@ public class TaskRendererImplTest extends TaskTestCase {
       t.setColor(Color.RED);
       t.setDuration(getTaskManager().createLength(4));
     }
-    ChartModelImpl chartModel;
-    {
-      // Setup chart with start date on Wednesday, size 200x200, weeks as big unit, days as small unit
-      UIConfiguration projectConfig = new UIConfiguration(Color.BLACK, false);
-      projectConfig.setChartFontOption(new DefaultFontOption("foo", new FontSpec("Foo", FontSpec.Size.HUGE), Collections.<String>emptyList()));
-      projectConfig.setDpiOption(new DefaultIntegerOption("bar", 96));
-      chartModel = new ChartModelImpl(getTaskManager(), new GPTimeUnitStack(), projectConfig);
-      chartModel.setStartDate(TestSetupHelper.newWendesday().getTime());
-      chartModel.setVisibleTasks(Lists.newArrayList(t));
-      chartModel.setBounds(new Dimension(200, 200));
-      chartModel.setTopTimeUnit(GPTimeUnitStack.WEEK);
-      chartModel.setBottomTimeUnit(GPTimeUnitStack.DAY);
-      chartModel.setBottomUnitWidth(20);
-    }
+    ChartModelImpl chartModel = newChartModel(t);
     TaskRendererImpl2 renderer = new TaskRendererImpl2(chartModel);
     chartModel.addRenderer(renderer);
     renderer.render();
@@ -216,6 +207,72 @@ public class TaskRendererImplTest extends TaskTestCase {
     assertNotNull(part2);
     assertEquals(TestSetupHelper.newWendesday().getTime(), part2.getStart());
     assertEquals(2, part2.getDuration().getLength());
+  }
+
+  // A selected task's row has the band and, at its left edge, the accent; its bar is painted over them.
+  // The chart starts on Wednesday with days 20 pixels wide: x=10 is on Wednesday, x=30 on the task's Thursday.
+  public void testSelectedRowIsHighlighted() {
+    Task t = createTask(TestSetupHelper.newThursday());
+    ChartModelImpl chartModel = newChartModel(t);
+    chartModel.setSelectedTasks(List.of(t));
+    BufferedImage image = paint(chartModel);
+
+    int y = rowMiddle(t, chartModel);
+    assertEquals(SelectedRowRendererImpl.ACCENT_COLOR.getRGB(), image.getRGB(1, y));
+    assertEquals(SelectedRowRendererImpl.ROW_COLOR.getRGB(), image.getRGB(10, y));
+    assertFalse(SelectedRowRendererImpl.ROW_COLOR.getRGB() == image.getRGB(30, y));
+  }
+
+  public void testUnselectedRowIsNotHighlighted() {
+    Task t = createTask(TestSetupHelper.newThursday());
+    ChartModelImpl chartModel = newChartModel(t);
+    BufferedImage image = paint(chartModel);
+
+    int y = rowMiddle(t, chartModel);
+    assertFalse(SelectedRowRendererImpl.ACCENT_COLOR.getRGB() == image.getRGB(1, y));
+    assertFalse(SelectedRowRendererImpl.ROW_COLOR.getRGB() == image.getRGB(10, y));
+  }
+
+  private static int rowMiddle(Task t, ChartModelImpl chartModel) {
+    Canvas.Rectangle bar = TaskRendererImpl2.getTaskRectangles(t, chartModel).get(0);
+    return (bar.getTopY() + bar.getBottomY()) / 2;
+  }
+
+  // The highlight of a selected row must not be what a click on the task's bar finds.
+  public void testSelectedTaskBarIsClickable() {
+    Task t = createTask(TestSetupHelper.newWendesday());
+    t.setDuration(getTaskManager().createLength(4));
+    ChartModelImpl chartModel = newChartModel(t);
+    chartModel.setSelectedTasks(List.of(t));
+    paint(chartModel);
+
+    Canvas.Rectangle bar = TaskRendererImpl2.getTaskRectangles(t, chartModel).get(0);
+    ChartItem item = chartModel.getChartItemWithCoordinates(
+      (bar.getLeftX() + bar.getRightX()) / 2, (bar.getTopY() + bar.getBottomY()) / 2);
+    assertTrue("got " + item, item instanceof TaskRegularAreaChartItem);
+    assertSame(t, item.getTask());
+  }
+
+  // Chart with start date on Wednesday, size 200x200, weeks as big unit, days as small unit
+  private ChartModelImpl newChartModel(Task t) {
+    UIConfiguration projectConfig = new UIConfiguration(Color.BLACK, false);
+    projectConfig.setChartFontOption(new DefaultFontOption("foo", new FontSpec("Foo", FontSpec.Size.HUGE), Collections.<String>emptyList()));
+    projectConfig.setDpiOption(new DefaultIntegerOption("bar", 96));
+    ChartModelImpl chartModel = new ChartModelImpl(getTaskManager(), new GPTimeUnitStack(), projectConfig);
+    chartModel.setStartDate(TestSetupHelper.newWendesday().getTime());
+    chartModel.setVisibleTasks(Lists.newArrayList(t));
+    chartModel.setBounds(new Dimension(200, 200));
+    chartModel.setTopTimeUnit(GPTimeUnitStack.WEEK);
+    chartModel.setBottomTimeUnit(GPTimeUnitStack.DAY);
+    chartModel.setBottomUnitWidth(20);
+    chartModel.setRowHeight(20);
+    return chartModel;
+  }
+
+  private static BufferedImage paint(ChartModelImpl chartModel) {
+    BufferedImage image = new BufferedImage(200, 200, BufferedImage.TYPE_INT_RGB);
+    chartModel.paint(image.createGraphics());
+    return image;
   }
 
   private TaskActivitySplitter<ITaskSceneTask> getSplitter(Date start, Date end) {

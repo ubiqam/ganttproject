@@ -1,6 +1,5 @@
 /*
 Copyright 2026 BarD Software s.r.o
-Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): the highlight of a selected task's row, on the same rig.
 
 This file is part of GanttProject, an opensource project management tool.
 
@@ -180,10 +179,8 @@ private val DEVIATION_STYLES = listOf("later", "earlier", "milestone")
 private class InputApiStub(
   private val calendar: GPCalendarCalc,
   private val task: ITaskSceneTask,
-  private val baseline: List<GanttPreviousStateTask>,
-  private val selectedTaskIds: Set<Int> = emptySet()
+  private val baseline: List<GanttPreviousStateTask>
 ) : GanttChartSceneBuilder.InputApi {
-  override fun isSelected(taskId: Int): Boolean = taskId in selectedTaskIds
   private val timeUnitStack = GPTimeUnitStack()
   private val customPropertyManager = CustomColumnsManager()
   private val offsets = dailyOffsets(AUG_1, 40)
@@ -240,43 +237,4 @@ private fun dailyOffsets(chartStart: Date, dayCount: Int): OffsetList {
     )
   }
   return result
-}
-
-/**
- * The row of a selected task is highlighted: a band across the chart and an accent at its left edge,
- * drawn before the task's bar. The scene is built on the rig above, with no baseline.
- */
-class SelectedRowHighlightTest {
-  @Test
-  fun `a selected task's row gets the band and the accent`() {
-    val colors = rectangleColors(selectedTaskIds = setOf(ROW_ID))
-    assertTrue(GanttChartSceneBuilder.SELECTED_ROW_COLOR in colors, "the band behind the row")
-    assertTrue(GanttChartSceneBuilder.SELECTED_ROW_ACCENT_COLOR in colors, "the accent at its left edge")
-  }
-
-  @Test
-  fun `a task which is not selected gets no highlight`() {
-    val colors = rectangleColors(selectedTaskIds = setOf(ROW_ID + 1))
-    assertFalse(GanttChartSceneBuilder.SELECTED_ROW_COLOR in colors)
-    assertFalse(GanttChartSceneBuilder.SELECTED_ROW_ACCENT_COLOR in colors)
-  }
-
-  private fun rectangleColors(selectedTaskIds: Set<Int>): List<java.awt.Color?> {
-    val calendar: GPCalendarCalc = AlwaysWorkingTimeCalendarImpl()
-    val task = SingleActivitySceneTask(ROW_ID, AUG_10, calendar.shiftDate(AUG_10, days(5)), days(5))
-    val canvas = Canvas()
-    GanttChartSceneBuilder(InputApiStub(calendar, task, listOf(), selectedTaskIds), canvas).render()
-    val colors = mutableListOf<java.awt.Color?>()
-    val collector = object : Painter {
-      override fun prePaint() = Unit
-      override fun paint(rectangle: Canvas.Rectangle) { colors.add(rectangle.backgroundColor) }
-      override fun paint(line: Canvas.Line) = Unit
-      override fun paint(next: Canvas.Text) = Unit
-      override fun paint(textGroup: Canvas.TextGroup) = Unit
-      override fun paint(rhombus: Canvas.Rhombus) = Unit
-    }
-    canvas.paint(collector)
-    canvas.layers.forEach { it.paint(collector) }
-    return colors
-  }
 }

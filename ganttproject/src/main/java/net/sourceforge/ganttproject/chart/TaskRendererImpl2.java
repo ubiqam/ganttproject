@@ -1,6 +1,5 @@
 /*
 Copyright 2003-2012 Dmitry Barashev, GanttProject Team
-Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): the row of a selected task is highlighted.
 
 This file is part of GanttProject, an opensource project management tool.
 
@@ -158,11 +157,6 @@ public class TaskRendererImpl2 extends ChartRendererBase {
     @Override
     public CustomPropertyManager getCustomPropertyManager() {
       return getChartModel().getTaskManager().getCustomPropertyManager();
-    }
-
-    @Override
-    public boolean isSelected(int taskId) {
-      return myModel.isSelected(taskId);
     }
   }
 

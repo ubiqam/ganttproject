@@ -63,6 +63,8 @@ public class ChartModelImpl extends ChartModelBase {
     super(taskManager, timeUnitStack, projectConfig);
     this.taskManager = taskManager;
     myTaskRendererImpl = new TaskRendererImpl2(this);
+    // Before the tasks, so that their bars are painted over the highlight.
+    getRenderers().add(new SelectedRowRendererImpl(this));
     getRenderers().add(myTaskRendererImpl);
 
     myTaskDefaultColorOption = taskManager.getTaskDefaultColorOption();
@@ -88,7 +90,7 @@ public class ChartModelImpl extends ChartModelBase {
     mySelectedTaskIds = selectedTasks.stream().map(Task::getTaskID).collect(Collectors.toUnmodifiableSet());
   }
 
-  public boolean isSelected(int taskId) {
+  boolean isSelected(int taskId) {
     return mySelectedTaskIds.contains(taskId);
   }
 
