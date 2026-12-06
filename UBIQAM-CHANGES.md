@@ -6,7 +6,7 @@ Modifications Copyright (C) 2026 Ubiqam, under the same license as GanttProject 
 
 Base: official GanttProject 3.4.3400 (tag `ganttproject-3.4.3400`, commit 1ab8fd8e).
 
-## Unreleased
+## 2026-12 — GanttProject Ubiqam 3.4.3400.6
 
 Fixed:
 - The Gantt and Resources Chart tabs showed different dates after the chart of one tab was dragged, or moved to
@@ -21,6 +21,7 @@ Added:
 Modified:
 - `ganttproject/src/main/java/biz/ganttproject/app/ViewPane.kt`: the chart of a tab opened takes the start date
   of the chart left.
+- `ganttproject-builder/VERSION`: 3.4.3400.6.
 
 ## 2026-12 — GanttProject Ubiqam 3.4.3400.5
 
