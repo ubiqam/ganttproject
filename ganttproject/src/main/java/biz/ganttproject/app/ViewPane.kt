@@ -1,6 +1,7 @@
 /*
  * Copyright 2024 BarD Software s.r.o., Dmitry Barashev.
- * Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): the Ubiqam banner above the tables.
+ * Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): the Ubiqam banner above the tables; the chart of
+ * a tab opened starts on the date of the chart left.
  *
  * This file is part of GanttProject, an opensource project management tool.
  *
@@ -84,6 +85,7 @@ class ViewPane(private val project: IGanttProject) {
   private val tabPane = TabPane().also {
     it.selectionModel.selectedItemProperty().subscribe { oldTab, newTab ->
       (newTab?.userData as? ViewImpl)?.let {
+        (oldTab?.userData as? ViewImpl)?.let { oldView -> alignStartDate(oldView.chart, it.chart) }
         it.refresh()
         it.isActive = true
         selectedViewProperty.set(it)

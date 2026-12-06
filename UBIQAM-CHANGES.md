@@ -6,6 +6,22 @@ Modifications Copyright (C) 2026 Ubiqam, under the same license as GanttProject 
 
 Base: official GanttProject 3.4.3400 (tag `ganttproject-3.4.3400`, commit 1ab8fd8e).
 
+## Unreleased
+
+Fixed:
+- The Gantt and Resources Chart tabs showed different dates after the chart of one tab was dragged, or moved to
+  the project start, today, the project end or the selection, until the project was opened again. The chart of a
+  tab opened now starts on the date of the chart left.
+
+Added:
+- `ganttproject/src/main/java/biz/ganttproject/app/ChartStartDate.kt`: sets a chart's start date to that of
+  another chart.
+- `ganttproject/src/test/java/biz/ganttproject/app/AlignStartDateTest.kt`: its tests.
+
+Modified:
+- `ganttproject/src/main/java/biz/ganttproject/app/ViewPane.kt`: the chart of a tab opened takes the start date
+  of the chart left.
+
 ## 2026-12 — GanttProject Ubiqam 3.4.3400.5
 
 Added:
