@@ -10,9 +10,10 @@ Base: official GanttProject 3.4.3400 (tag `ganttproject-3.4.3400`, commit 1ab8fd
 
 Added:
 - Selecting a task, in the table or in the chart, highlights its row across the chart: a light blue band with a
-  darker accent at its left edge, behind the task's bar. An exported or printed chart highlights nothing.
+  darker accent at its left edge, under the task's bar and the chart's weekends, holidays and today line. An
+  exported or printed chart highlights nothing.
 - `ganttproject/src/main/java/net/sourceforge/ganttproject/chart/SelectedRowRendererImpl.java`: draws the band
-  and the accent, under the task bars and apart from them, so that a click on a selected task's bar still finds
+  and the accent, under the grid and the task bars and apart from them, so that a click on a selected task's bar still finds
   the bar.
 
 Modified:

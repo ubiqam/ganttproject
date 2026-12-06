@@ -26,7 +26,7 @@ import java.util.List;
 
 /**
  * Highlights the row of each selected task: a light band across the chart with a darker accent at its left edge.
- * It is painted on a canvas of its own, under the task bars, because clicks are matched against the shapes of the
+ * It is painted on a canvas of its own, under the grid and the task bars, because clicks are matched against the shapes of the
  * task canvas only: a band there would be found instead of the bar it covers.
  */
 class SelectedRowRendererImpl extends ChartRendererBase {

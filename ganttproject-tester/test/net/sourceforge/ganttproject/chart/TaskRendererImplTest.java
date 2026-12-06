@@ -21,6 +21,7 @@ package net.sourceforge.ganttproject.chart;
 
 import biz.ganttproject.core.chart.canvas.Canvas;
 import biz.ganttproject.core.chart.scene.IdentifiableRow;
+import biz.ganttproject.core.chart.scene.SceneBuilder;
 import biz.ganttproject.core.option.DefaultFontOption;
 import biz.ganttproject.core.option.DefaultIntegerOption;
 import biz.ganttproject.core.option.FontSpec;
@@ -221,6 +222,14 @@ public class TaskRendererImplTest extends TaskTestCase {
     assertEquals(SelectedRowRendererImpl.ACCENT_COLOR.getRGB(), image.getRGB(1, y));
     assertEquals(SelectedRowRendererImpl.ROW_COLOR.getRGB(), image.getRGB(10, y));
     assertFalse(SelectedRowRendererImpl.ROW_COLOR.getRGB() == image.getRGB(30, y));
+  }
+
+  // The highlight is painted right after the white background, so that the grid (weekends, holidays, today) is
+  // painted over it, as the task bars are.
+  public void testHighlightIsPaintedUnderTheGrid() {
+    List<SceneBuilder> renderers = newChartModel(createTask(TestSetupHelper.newThursday())).getRenderers();
+    assertTrue(renderers.get(0) instanceof BackgroundRendererImpl);
+    assertTrue(renderers.get(1) instanceof SelectedRowRendererImpl);
   }
 
   public void testUnselectedRowIsNotHighlighted() {

@@ -63,8 +63,9 @@ public class ChartModelImpl extends ChartModelBase {
     super(taskManager, timeUnitStack, projectConfig);
     this.taskManager = taskManager;
     myTaskRendererImpl = new TaskRendererImpl2(this);
-    // Before the tasks, so that their bars are painted over the highlight.
-    getRenderers().add(new SelectedRowRendererImpl(this));
+    // Right after the white background (the first renderer), so that the grid (weekends, holidays, today) and the
+    // task bars are painted over the highlight.
+    getRenderers().add(1, new SelectedRowRendererImpl(this));
     getRenderers().add(myTaskRendererImpl);
 
     myTaskDefaultColorOption = taskManager.getTaskDefaultColorOption();
