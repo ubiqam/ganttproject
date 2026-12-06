@@ -6,6 +6,24 @@ Modifications Copyright (C) 2026 Ubiqam, under the same license as GanttProject 
 
 Base: official GanttProject 3.4.3400 (tag `ganttproject-3.4.3400`, commit 1ab8fd8e).
 
+## Unreleased
+
+Added:
+- Selecting a task, in the table or in the chart, highlights its row across the chart: a light blue band with a
+  darker accent at its left edge, under the task's bar and the chart's weekends, holidays and today line. An
+  exported or printed chart highlights nothing.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/chart/SelectedRowRendererImpl.java`: draws the band
+  and the accent, under the grid and the task bars and apart from them, so that a click on a selected task's bar still finds
+  the bar.
+
+Modified:
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/chart/ChartModelImpl.java`: keeps the selected tasks
+  and paints their rows before the tasks.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/GanttGraphicArea.java`: the chart takes the selection
+  and is redrawn when it changes.
+- `ganttproject-tester/test/net/sourceforge/ganttproject/chart/TaskRendererImplTest.java`: tests of the
+  highlight, and that a selected task's bar can still be clicked.
+
 ## 2026-12 — GanttProject Ubiqam 3.4.3400.4
 
 Fixed:

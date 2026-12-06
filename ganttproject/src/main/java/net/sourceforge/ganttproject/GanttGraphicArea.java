@@ -1,5 +1,6 @@
 /*
 Copyright 2003-2012 Dmitry Barashev, GanttProject Team
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): the chart is redrawn when the task selection changes.
 
 This file is part of GanttProject, an opensource project management tool.
 
@@ -38,7 +39,9 @@ import net.sourceforge.ganttproject.gui.UIConfiguration;
 import net.sourceforge.ganttproject.gui.zoom.ZoomManager;
 import net.sourceforge.ganttproject.language.GanttLanguage;
 import biz.ganttproject.customproperty.CustomPropertyEvent;
+import net.sourceforge.ganttproject.task.Task;
 import net.sourceforge.ganttproject.task.TaskManager;
+import net.sourceforge.ganttproject.task.TaskSelectionManager;
 import net.sourceforge.ganttproject.undo.GPUndoManager;
 
 import javax.swing.*;
@@ -89,6 +92,18 @@ public class GanttGraphicArea extends ChartComponentBase implements GanttChart, 
 
     myChartModel = new ChartModelImpl(getTaskManager(), app.getTimeUnitStack(), app.getUIConfiguration());
     myChartModel.addOptionChangeListener(this::repaint);
+    // A task selected in the table or in the chart gets its row highlighted.
+    app.getUIFacade().getTaskSelectionManager().addSelectionListener(new TaskSelectionManager.Listener() {
+      @Override
+      public void selectionChanged(List<Task> currentSelection, Object source) {
+        myChartModel.setSelectedTasks(currentSelection);
+        repaint();
+      }
+
+      @Override
+      public void userInputConsumerChanged(Object newConsumer) {
+      }
+    });
     myStateDiffOptions = createBaselineColorOptions(myChartModel, app.getUIConfiguration());
     //this.tree = ttree;
     myViewState = new ChartViewState(this, app.getUIFacade());
