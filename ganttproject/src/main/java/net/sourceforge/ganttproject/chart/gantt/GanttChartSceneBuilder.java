@@ -1,5 +1,6 @@
 /*
 Copyright 2003-2012 Dmitry Barashev, GanttProject Team
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): the row of a selected task is highlighted.
 
 This file is part of GanttProject, an opensource project management tool.
 
@@ -62,7 +63,17 @@ public class GanttChartSceneBuilder {
     TimeDuration createLength(TimeUnit timeUnit, Date startDate, Date endDate);
     TimeDuration createLength(int duration);
     CustomPropertyManager getCustomPropertyManager();
+
+    /** Whether the task with this id is selected; its row is then highlighted. */
+    default boolean isSelected(int taskId) {
+      return false;
+    }
   }
+
+  /** The band behind a selected task's row, and the accent at its left edge. */
+  static final Color SELECTED_ROW_COLOR = new Color(191, 219, 254);
+  static final Color SELECTED_ROW_ACCENT_COLOR = new Color(37, 99, 235);
+  private static final int SELECTED_ROW_ACCENT_WIDTH = 4;
 
   private final Canvas canvas;
   private final InputApi input;
@@ -198,6 +209,9 @@ public class GanttChartSceneBuilder {
     int rowNum = 0;
     for (ITaskSceneTask t : visibleTasks) {
       boundPolygons.clear();
+      if (input.isSelected(t.getRowId())) {
+        renderSelectedRow(rowNum);
+      }
       List<ITaskActivity<ITaskSceneTask>> activities = t.getActivities();
       activities = mySplitter.split(activities, Integer.MAX_VALUE);
       List<Polygon> rectangles = renderActivities(rowNum, t, activities, defaultUnitOffsets, true);
@@ -213,6 +227,15 @@ public class GanttChartSceneBuilder {
           input.getWidth(), rowNum * getRowHeight());
       nextLine.setForegroundColor(Color.GRAY);
     }
+  }
+
+  /** Drawn before the row's bars, so that they stay on top of it. */
+  private void renderSelectedRow(int rowNum) {
+    int top = rowNum * getRowHeight();
+    Canvas.Rectangle band = getPrimitiveContainer().createRectangle(0, top, input.getWidth(), getRowHeight());
+    band.setBackgroundColor(SELECTED_ROW_COLOR);
+    Canvas.Rectangle accent = getPrimitiveContainer().createRectangle(0, top, SELECTED_ROW_ACCENT_WIDTH, getRowHeight());
+    accent.setBackgroundColor(SELECTED_ROW_ACCENT_COLOR);
   }
 
   public int getRowHeight() {

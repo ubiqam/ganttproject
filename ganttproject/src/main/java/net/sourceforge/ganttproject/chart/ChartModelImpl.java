@@ -2,6 +2,7 @@
  * This code is provided under the terms of GPL version 3.
  * Please see LICENSE file for details
  * (C) Dmitry Barashev, GanttProject team, 2004-2008
+ * Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): keeps the selected tasks, whose rows are highlighted.
  */
 package net.sourceforge.ganttproject.chart;
 
@@ -30,6 +31,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Controls painting of the Gantt chart
@@ -37,6 +39,9 @@ import java.util.Set;
 public class ChartModelImpl extends ChartModelBase {
 
   private List<Task> myVisibleTasks;
+
+  /** Not copied by {@link #createCopy()}: an exported or printed chart highlights nothing. */
+  private Set<Integer> mySelectedTaskIds = Collections.emptySet();
 
   private final TaskRendererImpl2 myTaskRendererImpl;
 
@@ -77,6 +82,14 @@ public class ChartModelImpl extends ChartModelBase {
   @Override
   public void setVisibleTasks(List<Task> visibleTasks) {
     myVisibleTasks = ImmutableList.copyOf(visibleTasks);
+  }
+
+  public void setSelectedTasks(List<Task> selectedTasks) {
+    mySelectedTaskIds = selectedTasks.stream().map(Task::getTaskID).collect(Collectors.toUnmodifiableSet());
+  }
+
+  public boolean isSelected(int taskId) {
+    return mySelectedTaskIds.contains(taskId);
   }
 
   @Override
