@@ -6,6 +6,27 @@ Modifications Copyright (C) 2026 Ubiqam, under the same license as GanttProject 
 
 Base: official GanttProject 3.4.3400 (tag `ganttproject-3.4.3400`, commit 1ab8fd8e).
 
+## Unreleased — working together on one shared project file
+
+Added:
+- `ganttproject/src/main/java/biz/ganttproject/sharing/ProjectVersion.kt`: reads a project file into the items
+  that a merge compares (tasks, links, people, assignments, days off, columns, holidays, baselines), matched by
+  permanent identifiers, or by number in files without them.
+- `ganttproject/src/main/java/biz/ganttproject/sharing/ProjectMerge.kt`: merges your copy and theirs of a
+  project with the version both started from, and lists the clashes to settle.
+- `ganttproject/src/main/java/biz/ganttproject/sharing/MergedProject.kt`: checks the merged project and writes it
+  as a project file.
+- `ganttproject/src/test/java/biz/ganttproject/sharing/`: their tests, one per merge rule, thousands of random
+  merges, and the speed of a merge of 2000 tasks.
+- `ganttproject-tester/test/biz/ganttproject/sharing/MergedFilesTest.kt`: merges of edits made in GanttProject to
+  sample files, opened the way the application opens them.
+- `ganttproject-tester/test/net/sourceforge/ganttproject/task/OpenedProject.kt`: opens and saves a project file
+  the way the application does, for the tests (moved from `PartTimeFilesTest.kt`), now running the scheduler
+  after reading a file as the application does.
+
+Modified:
+- `ganttproject-tester/test/net/sourceforge/ganttproject/task/PartTimeFilesTest.kt`: uses `OpenedProject.kt`.
+
 ## 2026-12 — GanttProject Ubiqam 3.4.3400.6
 
 Fixed:
