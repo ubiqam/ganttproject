@@ -794,8 +794,9 @@ class SharingSession(
     var learned = false
     (folder.readAll() + (me.id to me)).values.forEach { person ->
       person.saves.forEach {
-        result[it.version] = Owned(it, person)
-        if (knownSaves.put(it.version, Owned(it, person)) == null) learned = true
+        val owned = combined(result[it.version], Owned(it, person))
+        result[it.version] = owned
+        if (knownSaves.put(it.version, owned) == null) learned = true
       }
     }
     if (learned) {
@@ -805,6 +806,24 @@ class SharingSession(
     }
     return result
   }
+
+  /**
+   * The record of a version that two people saved: one who opened a version and saved it unchanged before its
+   * saver's record arrived records it without the versions it came from. Their parents are combined, and the saver
+   * named is the one whose record has them.
+   */
+  private fun combined(earlier: Owned?, next: Owned): Owned {
+    if (earlier == null || earlier.owner.id == next.owner.id) return next
+    val (first, other) = if (earlier.record.basedOn.isNotEmpty() || next.record.basedOn.isEmpty()) earlier to next else next to earlier
+    val version = next.record.version
+    return Owned(first.record.copy(
+      basedOn = (first.record.basedOn + other.record.basedOn).distinct().filter { it != version },
+      settled = (first.record.settled + other.record.settled).distinct(),
+    ), first.owner)
+  }
+
+  /** The version [fp] and those it came from, as the save records known here say. For the tests. */
+  internal fun historyOf(fp: String): List<String> = ancestors(records(), fp).toList()
 
   /** [fp] and the versions it was based on, nearest first. */
   private fun ancestors(records: Map<String, Owned>, fp: String): LinkedHashSet<String> {

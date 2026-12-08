@@ -428,6 +428,26 @@ class SharingSessionTest {
   }
 
   @Test
+  fun `a version saved again unchanged before its record came keeps its history`() {
+    val (alice, carol) = team("Alice", "Carol")
+    val start = alice.session.baseFp
+    carol.edit { task("a").setAttribute("name", "Carol's design") }
+    carol.save()
+    carol.computer.upload()
+    // Alice gets the file without Carol's person file, opens the project again and saves it unchanged.
+    alice.computer.download(only = "plan.gan")
+    alice.session.closed()
+    val again = FakeApp(alice.computer, "Alice", File(dir, "apps"), clock).apply { open() }
+    val version = again.session.baseFp
+    assertEquals("Carol's design", again.document.name("a"))
+    assertTrue(again.save())
+    assertEquals(version, again.session.baseFp)
+    // Carol's record comes: the version came from the start, whoever recorded it first here.
+    again.computer.sync()
+    assertTrue(start in again.session.historyOf(version), "${again.session.historyOf(version)}")
+  }
+
+  @Test
   fun `a record that comes late is no other app`() {
     val (alice, bob) = team("Alice", "Bob")
     alice.edit { task("a").setAttribute("name", "Design v2") }
