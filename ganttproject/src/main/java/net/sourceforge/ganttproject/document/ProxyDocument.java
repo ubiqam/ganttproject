@@ -1,6 +1,7 @@
 /*
 GanttProject is an opensource project management tool. License: GPL3
 Copyright (C) 2005-2011 GanttProject Team
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): the project as it would be saved now, for sharing.
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -225,6 +226,15 @@ public class ProxyDocument implements Document {
       }
     }
     return i18n.formatText("document.error.read.parseFailure");
+  }
+
+  /** The project as it would be saved now; doesn't touch the contents prepared for a write. */
+  public byte[] currentContents() throws IOException {
+    GPSaver saver = myParserFactory.newSaver();
+    ByteArrayOutputStream bufferStream = new ByteArrayOutputStream();
+    saver.save(bufferStream);
+    bufferStream.flush();
+    return bufferStream.toByteArray();
   }
 
   public void createContents() throws IOException {

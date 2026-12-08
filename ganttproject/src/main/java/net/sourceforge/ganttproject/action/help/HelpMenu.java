@@ -1,6 +1,7 @@
 /*
 GanttProject is an opensource project management tool. License: GPL3
 Copyright (C) 2005-2011 GanttProject Team
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): Recover shared versions.
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -65,7 +66,28 @@ public class HelpMenu {
     result.add(myAboutAction);
     result.add(myViewLogAction);
     result.add(myRecoverAction);
+    result.add(new RecoverSharedVersionsAction());
     return result;
+  }
+
+  /** Lists the versions of the open shared project kept on this computer, and the values that lost a clash. */
+  private static class RecoverSharedVersionsAction extends GPAction {
+    RecoverSharedVersionsAction() {
+      super("help.recoverShared");
+    }
+
+    @Override
+    public String getLocalizedName() {
+      return "Recover shared versions…";
+    }
+
+    @Override
+    public void actionPerformed(ActionEvent e) {
+      var sharing = biz.ganttproject.sharing.SharingController.getInstance();
+      if (sharing != null) {
+        sharing.getUi().showRecover();
+      }
+    }
   }
 
   private static class AboutAction extends GPAction {

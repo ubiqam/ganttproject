@@ -1,6 +1,7 @@
 /*
 GanttProject is an opensource project management tool.
 Copyright (C) 2005-2021 Dmitry Barashev, GanttProject team
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): the modification timer can be paused by sharing.
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -298,8 +299,12 @@ internal fun <T> (IGanttProject).restoreProject(listeners: List<ProjectEventList
 }
 
 
+/** The timer that marks the project modified after task changes; sharing pauses it while it loads a merge. */
+var projectModificationTimer: TimerBarrier? = null
+  private set
+
 internal fun createProjectModificationListener(project: IGanttProject, uiFacade: UIFacade): ProjectOpenStateMachineBuilder {
-  val timerBarrier = TimerBarrier(1000).apply {
+  val timerBarrier = TimerBarrier(1000).also { projectModificationTimer = it }.apply {
     await {
       project.setModified()
     }

@@ -1,5 +1,6 @@
 /*
 Copyright 2002-2019 Alexandre Thomas, BarD Software s.r.o
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): working together on one shared project file.
 
 This file is part of GanttProject, an open-source project management tool.
 
@@ -21,6 +22,8 @@ package net.sourceforge.ganttproject;
 import biz.ganttproject.LoggerApi;
 import biz.ganttproject.app.*;
 import biz.ganttproject.lib.fx.TreeTableCellsKt;
+import biz.ganttproject.sharing.SharingController;
+import biz.ganttproject.sharing.SharingHost;
 import biz.ganttproject.platform.UpdateOptions;
 import biz.ganttproject.storage.cloud.GPCloudOptions;
 import biz.ganttproject.storage.cloud.GPCloudStatusBar;
@@ -98,6 +101,7 @@ public class GanttProject extends GanttProjectBase implements ResourceView, Gant
   private UIConfiguration myUIConfiguration;
 
   private final GanttOptions options;
+  private SharingController mySharing;
 
   private ArrayList<GanttPreviousState> myPreviousStates = new ArrayList<>();
 
@@ -292,6 +296,19 @@ public class GanttProject extends GanttProjectBase implements ResourceView, Gant
       gpLogger.error(Arrays.toString(e.getStackTrace()), new Object[]{}, ImmutableMap.of(), e);
     }
     DesktopIntegration.setup(GanttProject.this);
+    // Working together on one shared project file.
+    mySharing = new SharingController(new SharingHost(getProject(), getUndoManager(), getPartTimeScheduler(),
+      GanttProjectImplKt::getProjectModificationTimer,
+      () -> {
+        var taskTable = myTaskTableSupplier.get().getTreeTable();
+        var resourceTable = myResourceTableSupplier.get().getTreeTable();
+        return taskTable.getEditingCell() != null || resourceTable.getEditingCell() != null;
+      },
+      () -> {
+        getProjectUIFacade().saveProject(getProject());
+        return Unit.INSTANCE;
+      }));
+    mySharing.install(getProjectUIFacade().getProjectOpenActivityFactory());
   }
 
   public WindowGeometry getWindowGeometry() {
@@ -511,6 +528,11 @@ public class GanttProject extends GanttProjectBase implements ResourceView, Gant
 
   private boolean myQuitEntered = false;
 
+  /** Working together on one shared project file. */
+  public SharingController getSharing() {
+    return mySharing;
+  }
+
   /**
    * Quit the application
    */
@@ -526,6 +548,7 @@ public class GanttProject extends GanttProjectBase implements ResourceView, Gant
       var barrier = getProjectUIFacade().ensureProjectSaved(getProject());
       barrier.await(result -> {
         if (result) {
+          mySharing.shutdown();
           getProject().close();
           doQuitApplication(withSystemExit);
         } else {

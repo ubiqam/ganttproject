@@ -23,9 +23,37 @@ Added:
 - `ganttproject-tester/test/net/sourceforge/ganttproject/task/OpenedProject.kt`: opens and saves a project file
   the way the application does, for the tests (moved from `PartTimeFilesTest.kt`), now running the scheduler
   after reading a file as the application does.
+- `ganttproject/src/main/java/biz/ganttproject/sharing/SharingFiles.kt`: the sharing folder next to the project
+  file (one file per person and computer: who has it open, and their recent saves) and the app's own record of a
+  shared project on this computer (the versions seen, the values that lost a clash).
+- `ganttproject/src/main/java/biz/ganttproject/sharing/SharingSession.kt`: sharing of one open project file: a
+  save merges the saves of others, others' saves are merged into the open project as they arrive, clashes are
+  asked about, overruled values can be restored, and conflict copies, replaced saves and saves made offline are
+  merged back.
+- `ganttproject/src/main/java/biz/ganttproject/sharing/SharingApp.kt`: starts sharing for every project opened
+  from or saved to a local .gan file, checks the file every 5 seconds, reloads merged projects the way undo does,
+  gives people a permanent identifier in a hidden "Id (auto)" column, and reminds of changes left unsaved for 15
+  minutes.
+- `ganttproject/src/main/java/biz/ganttproject/sharing/SharingFx.kt`: the bar below the toolbar, "Also open" in
+  the status bar, the clash dialog, and Help → Recover shared versions.
+- `ganttproject/src/test/java/biz/ganttproject/sharing/SharingSessionTest.kt`, `RandomSharingTest.kt`,
+  `FakeOneDrive.kt`: sharing tested on a fake OneDrive of several computers, case by case and at random.
 
 Modified:
 - `ganttproject-tester/test/net/sourceforge/ganttproject/task/PartTimeFilesTest.kt`: uses `OpenedProject.kt`.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/GanttProject.java`: starts sharing; closes it on quit.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/GanttProjectBase.java`: gives access to the part-time
+  scheduler, which recalculates a merged project.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/GanttProjectImpl.kt`: the timer that marks the project
+  modified can be paused while a merged project is loaded.
+- `ganttproject/src/main/java/biz/ganttproject/app/GanttProjectFxApp.kt`: the sharing bar and "Also open".
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/action/help/HelpMenu.java`: Recover shared versions.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/document/FileDocument.kt`: keeps the content read.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/document/ProxyDocument.java`: the project as it would
+  be saved now.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/gui/ProjectUIFacadeImpl.kt`: a local .gan file is saved
+  through sharing; a crash in the middle of a shared save is repaired before opening; a save that failed or was
+  cancelled leaves the project marked modified.
 
 ## 2026-12 — GanttProject Ubiqam 3.4.3400.6
 

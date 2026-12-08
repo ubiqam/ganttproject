@@ -14,6 +14,12 @@ Linux, Windows and macOS for every push and pull request to `ubi-master`, and be
   first part-time version);
 - `UbiqamBannerTest`: the Ubiqam banner, as printed above exported charts.
 
+Working together on one shared project file is tested by `ProjectMergeTest` (every merge rule), `RandomMergeTest`
+(thousands of random merges), `MergeSpeedTest` (a merge of 2,000 tasks), `MergedFilesTest` (edits made in the app
+to sample files), `SharingSessionTest` (each case of the design on a fake OneDrive of several computers) and
+`RandomSharingTest` (three people editing, saving, going offline and restarting at random; set
+`SHARING_FIRST_ROUND` and `SHARING_ROUNDS` to run more rounds than the 60 run by default).
+
 ## By hand, before publishing a release
 
 The tests can't click through the app or run the installers. Check these on a Windows PC and on a Mac (on both
@@ -51,3 +57,22 @@ real one.
 - [ ] Change the duration of a task in the official GanttProject, save, open in GanttProject Ubiqam: no error
       appears; the task keeps the new duration and its work is updated.
 - [ ] Export to PDF, PNG and CSV works.
+
+### Working together on one shared project file
+
+On a Mac and a Windows PC that sync the same OneDrive or SharePoint folder, with a made-up project:
+
+- [ ] Open the project on both: each status bar shows "Also open:" with the other's name within about a minute;
+      closing it on one removes the name from the other.
+- [ ] Change a task on one and save: the other's window updates on its own and its bar says "Updated with …".
+- [ ] Change the same task name on both, save on one, then on the other: the second is asked, in the clash
+      dialog; the first is then told that its value was overruled, and Restore mine puts it back.
+- [ ] Save on both within a few seconds: no change is lost (a conflict copy, if OneDrive makes one, is merged and
+      deleted by the app that made it).
+- [ ] One computer offline: edit and save there, edit and save on the other, reconnect: both sets of changes end
+      up in the file.
+- [ ] Save in the official GanttProject in between: a warning appears after about 10 minutes.
+- [ ] Kill the app in the middle of a save, open the project again: it opens.
+- [ ] Leave changes unsaved for 15 minutes: the bar reminds you; it doesn't save by itself.
+- [ ] Help → Recover shared versions lists the versions kept, and Save a copy writes one next to the project.
+- [ ] The file's version history in OneDrive is intact after many saves.

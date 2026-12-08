@@ -1,5 +1,6 @@
 /*
  * Copyright 2024 BarD Software s.r.o., Dmitry Barashev.
+ * Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): the sharing bar and the "Also open" line.
  *
  * This file is part of GanttProject, an opensource project management tool.
  *
@@ -68,6 +69,8 @@ class GanttProjectFxApp : Application() {
       val vbox = vbox {
         add(convertMenu(ganttProject.menuBar))
         add(ganttProject.createToolbar().build().toolbar)
+        // Working together on one shared project file: the bar below the toolbar.
+        add(ganttProject.sharing.ui.bar)
         add(ganttProject.viewManager.fxComponent, null, Priority.ALWAYS)
         add(
           HBox().also {
@@ -75,6 +78,7 @@ class GanttProjectFxApp : Application() {
             val filler = Pane()
             it.children.add(filler)
             HBox.setHgrow(filler, Priority.ALWAYS)
+            it.children.add(ganttProject.sharing.ui.presence)
             val notificationBar = ganttProject.notificationManagerImpl.createStatusBarComponent()
             it.children.add(notificationBar)
             HBox.setHgrow(notificationBar, Priority.NEVER)

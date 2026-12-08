@@ -1,6 +1,7 @@
 /*
 GanttProject is an opensource project management tool. License: GPL3
 Copyright (C) 2003-2011 GanttProject Team
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): keeps the content read, for sharing.
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -32,6 +33,15 @@ import java.net.URI
  */
 class FileDocument(val file: File) : AbstractDocument() {
   private var lastReadFingerprint: String = ""
+
+  /** The content of the file as it was last read, which the open project was made from. */
+  var lastReadBytes: ByteArray? = null
+    private set
+
+  /** Tells the document that [bytes] were written to the file by other means (a shared save). */
+  fun wrote(bytes: ByteArray) {
+    lastReadFingerprint = bytes.fingerprint()
+  }
 
   override fun getFileName(): String {
     return file.name
@@ -71,6 +81,7 @@ class FileDocument(val file: File) : AbstractDocument() {
   override fun getInputStream(): InputStream =
     file.readBytes().let {
       this.lastReadFingerprint = it.fingerprint()
+      this.lastReadBytes = it
       it.inputStream()
     }
 

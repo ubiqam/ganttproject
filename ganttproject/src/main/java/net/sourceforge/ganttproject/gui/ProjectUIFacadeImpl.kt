@@ -1,6 +1,8 @@
 /*
 Copyright 2019 BarD Software s.r.o
 Copyright 2005-2018 GanttProject team
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): a shared project file is saved by merging;
+a failed save leaves the project marked modified.
 
 This file is part of GanttProject, an opensource project management tool.
 
@@ -23,6 +25,7 @@ import biz.ganttproject.app.*
 import biz.ganttproject.core.calendar.ImportCalendarOption
 import biz.ganttproject.core.option.GPOptionGroup
 import biz.ganttproject.lib.fx.VBoxBuilder
+import biz.ganttproject.sharing.SharingController
 import biz.ganttproject.storage.*
 import biz.ganttproject.storage.cloud.GPCloudDocument
 import biz.ganttproject.storage.cloud.installColloboque
@@ -83,8 +86,8 @@ class ProjectUIFacadeImpl(
     val saveBarrier = SimpleBarrier<Boolean>()
     isSaving = true
     try {
-      saveBarrier.await {
-        afterSaveProject(project)
+      saveBarrier.await { saved ->
+        if (saved) afterSaveProject(project)
       }
       ProjectSaveFlow(project = project, onFinish = saveBarrier,
         signin = ::signinDialog,
@@ -278,6 +281,8 @@ class ProjectUIFacadeImpl(
     val stateMachine = projectOpenActivityFactory.createStateMachine(project)
     try {
       installAuthFlow(stateMachine, authenticationFlow ?: ::signinDialog)
+      // A shared file that this app left half-written when it crashed is written again first.
+      SharingController.repairBeforeOpen(document)
       stateMachine.start(document)
     } catch (e: Exception) {
       throw DocumentException("Can't open document $document", e)
@@ -443,6 +448,9 @@ class ProjectSaveFlow(
   @Throws(IOException::class)
   private fun saveProject(document: Document) {
     //myWorkbenchFacade.setStatusText(GanttLanguage.getInstance().getText("saving") + " " + document.path)
+    // A shared project file is saved by merging with the saves of others.
+    val sharing = SharingController.instance
+    if (sharing != null && sharing.save(document) { saved -> done(success = saved) }) return
     document.write()
     done(success = true)
   }

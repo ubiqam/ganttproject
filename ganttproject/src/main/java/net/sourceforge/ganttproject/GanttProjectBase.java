@@ -1,7 +1,8 @@
 /*
 GanttProject is an opensource project management tool.
 Copyright (C) 2005-2011 Dmitry Barashev, GanttProject team
-Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources; no automatic update check.
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources; no automatic update check;
+working together on one shared project file.
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -99,6 +100,7 @@ abstract class GanttProjectBase implements IGanttProject, UIFacade {
   protected final static GanttLanguage language = GanttLanguage.getInstance();
   protected final WeekendCalendarImpl myCalendar = new WeekendCalendarImpl();
   private final ViewManagerImpl myViewManager;
+  private final PartTimeScheduler myPartTimeScheduler;
   private final UIFacadeImpl myUIFacade;
   private final TimeUnitStack myTimeUnitStack = new GPTimeUnitStack();
   private final ProjectUIFacadeImpl myProjectUIFacade;
@@ -254,6 +256,7 @@ abstract class GanttProjectBase implements IGanttProject, UIFacade {
     myTaskManager.addTaskListener(databaseProxy.createTaskEventListener());
     // Part-time resources: task duration = work / combined pace of the assigned people.
     var partTimeScheduler = new PartTimeScheduler(myTaskManager, myProjectImpl.getHumanResourceManager());
+    myPartTimeScheduler = partTimeScheduler;
     addProjectEventListener(partTimeScheduler.createProjectEventListener());
     myTaskManager.getCustomPropertyManager().addListener(databaseProxy.createTaskCustomPropertyListener());
     var viewPane = new ViewPane(getProject());
@@ -354,6 +357,10 @@ abstract class GanttProjectBase implements IGanttProject, UIFacade {
     myRssChecker = new RssFeedChecker(myUIFacade);
     myUIFacade.addOptions(myRssChecker.getUiOptions());
     updateTitle();
+  }
+
+  public PartTimeScheduler getPartTimeScheduler() {
+    return myPartTimeScheduler;
   }
 
   protected GanttProjectImpl getProjectImpl() {
