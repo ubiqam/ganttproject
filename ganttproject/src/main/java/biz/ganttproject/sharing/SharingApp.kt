@@ -335,11 +335,15 @@ class SharingController(val host: SharingHost) {
 
     private val prefs: Preferences get() = Preferences.userRoot().node("biz/ganttproject/sharing")
 
-    /** The name others see: the computer account's, unless changed. */
-    fun myName(): String = prefs.get("name", null)?.takeIf { it.isNotBlank() } ?: System.getProperty("user.name") ?: "someone"
+    /** The name others see: the computer account's, unless changed in Settings → Sharing. */
+    fun myName(): String = prefs.get("name", null)?.takeIf { it.isNotBlank() } ?: accountName()
 
+    fun accountName(): String = System.getProperty("user.name")?.takeIf { it.isNotBlank() } ?: "someone"
+
+    /** Sets the name others see; an empty one, or the account's, goes back to the account's. */
     fun setMyName(name: String) {
-      prefs.put("name", name.trim())
+      val trimmed = name.trim()
+      if (trimmed.isEmpty() || trimmed == accountName()) prefs.remove("name") else prefs.put("name", trimmed)
     }
 
     /** Before [document] is opened: writes again a shared file that this app left half-written when it crashed. */

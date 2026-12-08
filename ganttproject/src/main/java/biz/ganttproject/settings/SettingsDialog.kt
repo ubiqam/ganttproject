@@ -1,5 +1,6 @@
 /*
  * Copyright 2024 BarD Software s.r.o., Dmitry Barashev.
+ * Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): the Sharing page.
  *
  * This file is part of GanttProject, an opensource project management tool.
  *
@@ -37,6 +38,7 @@ import javafx.scene.layout.Background
 import javafx.scene.layout.BackgroundFill
 import javafx.scene.layout.BorderPane
 import javafx.scene.layout.CornerRadii
+import biz.ganttproject.sharing.SharingOptionPage
 import net.sourceforge.ganttproject.IGanttProject
 import net.sourceforge.ganttproject.action.CancelAction
 import net.sourceforge.ganttproject.gui.UIFacade
@@ -155,7 +157,12 @@ class SettingsDialogFx(private val project: IGanttProject,
           OptionPageItem(provider.toString(), provider = provider, project = project, uiFacade = uiFacade)
         }
       }
-    }.toList()
+    }.toList().let { items ->
+      // Working together on one shared project file: your name for others, after the application's own page.
+      val sharing = SharingOptionPage().let { OptionPageItem(it.toString(), provider = it, project = project, uiFacade = uiFacade) }
+      val after = items.indexOfFirst { it.provider?.pageID == "ui.general" }
+      if (after < 0) items + sharing else items.take(after + 1) + sharing + items.drop(after + 1)
+    }
 }
 
 

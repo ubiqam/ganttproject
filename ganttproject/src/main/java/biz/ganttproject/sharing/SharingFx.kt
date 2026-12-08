@@ -30,12 +30,9 @@ import javafx.scene.Node
 import javafx.scene.control.Button
 import javafx.scene.control.ButtonType
 import javafx.scene.control.CheckBox
-import javafx.scene.control.ContextMenu
 import javafx.scene.control.Label
-import javafx.scene.control.MenuItem
 import javafx.scene.control.RadioButton
 import javafx.scene.control.ScrollPane
-import javafx.scene.control.TextInputDialog
 import javafx.scene.control.ToggleGroup
 import javafx.scene.control.Tooltip
 import javafx.scene.layout.GridPane
@@ -68,7 +65,6 @@ class SharingFx(private val controller: SharingController) : SharingUi {
   val presence: Label by lazy {
     Label().apply {
       padding = Insets(0.0, 12.0, 0.0, 12.0)
-      contextMenu = ContextMenu(MenuItem("Change my name for sharing…").also { it.setOnAction { askName() } })
     }
   }
 
@@ -361,14 +357,6 @@ class SharingFx(private val controller: SharingController) : SharingUi {
       ).apply { padding = Insets(8.0) }
       dlg.setContent(ScrollPane(content).apply { isFitToWidth = true; prefViewportHeight = 420.0; prefViewportWidth = 560.0 })
       dlg.setupButton(ButtonType.CLOSE)
-    }
-  }
-
-  private fun askName() {
-    TextInputDialog(SharingController.myName()).apply {
-      title = "Your name for sharing"
-      headerText = "The name others see when you have a shared project open. It applies from the next project you open."
-      showAndWait().ifPresent { name -> if (name.isNotBlank()) SharingController.setMyName(name) }
     }
   }
 

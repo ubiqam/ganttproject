@@ -36,6 +36,8 @@ Added:
   minutes.
 - `ganttproject/src/main/java/biz/ganttproject/sharing/SharingFx.kt`: the bar below the toolbar, "Also open" in
   the status bar, the clash dialog, and Help → Recover shared versions.
+- `ganttproject/src/main/java/biz/ganttproject/sharing/SharingOptionPage.kt`: Settings → Sharing, the name others
+  see (the computer account's unless changed there).
 - `ganttproject/src/test/java/biz/ganttproject/sharing/SharingSessionTest.kt`, `RandomSharingTest.kt`,
   `FakeOneDrive.kt`: sharing tested on a fake OneDrive of several computers, case by case and at random.
 
@@ -47,6 +49,7 @@ Modified:
 - `ganttproject/src/main/java/net/sourceforge/ganttproject/GanttProjectImpl.kt`: the timer that marks the project
   modified can be paused while a merged project is loaded.
 - `ganttproject/src/main/java/biz/ganttproject/app/GanttProjectFxApp.kt`: the sharing bar and "Also open".
+- `ganttproject/src/main/java/biz/ganttproject/settings/SettingsDialog.kt`: the Sharing page, after Application UI.
 - `ganttproject/src/main/java/net/sourceforge/ganttproject/action/help/HelpMenu.java`: Recover shared versions.
 - `ganttproject/src/main/java/net/sourceforge/ganttproject/document/FileDocument.kt`: keeps the content read.
 - `ganttproject/src/main/java/net/sourceforge/ganttproject/document/ProxyDocument.java`: the project as it would

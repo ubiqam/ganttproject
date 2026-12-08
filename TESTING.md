@@ -75,4 +75,6 @@ On a Mac and a Windows PC that sync the same OneDrive or SharePoint folder, with
 - [ ] Kill the app in the middle of a save, open the project again: it opens.
 - [ ] Leave changes unsaved for 15 minutes: the bar reminds you; it doesn't save by itself.
 - [ ] Help → Recover shared versions lists the versions kept, and Save a copy writes one next to the project.
+- [ ] Settings → Sharing shows your computer account's name; a new name there is what others see after you open
+      the project again.
 - [ ] The file's version history in OneDrive is intact after many saves.
