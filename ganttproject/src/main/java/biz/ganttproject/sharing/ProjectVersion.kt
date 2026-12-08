@@ -325,6 +325,34 @@ internal fun readVersions(base: XmlDocument, yours: XmlDocument, theirs: XmlDocu
   return Triple(ProjectVersion(rawBase, keys), ProjectVersion(rawYours, keys), ProjectVersion(rawTheirs, keys))
 }
 
+/**
+ * The content of a project as text, with the values that a merge compares and no view settings: two files with the
+ * same content hold the same project.
+ */
+internal fun projectContent(doc: XmlDocument): String {
+  val raw = RawProject(doc)
+  val version = ProjectVersion(raw, Keys(raw, raw, raw))
+  val text = StringBuilder()
+  text.append("project ${version.project.toSortedMap()}\n")
+  text.append("task columns ${version.taskColumns.mapValues { it.value.fields.toSortedMap() }.toSortedMap()}\n")
+  text.append("person columns ${version.personColumns.mapValues { it.value.fields.toSortedMap() }.toSortedMap()}\n")
+  fun tree(parent: String?, depth: Int) {
+    version.children[parent].orEmpty().forEach { key ->
+      val task = version.tasks.getValue(key)
+      text.append("  ".repeat(depth)).append("task ${task.number} $key ${task.fields.toSortedMap()}\n")
+      tree(key, depth + 1)
+    }
+  }
+  tree(null, 0)
+  version.links.entries.sortedBy { "${it.key}" }.forEach { text.append("link ${it.key} ${it.value.toSortedMap()}\n") }
+  version.people.values.forEach { text.append("person ${it.number} ${it.key} ${it.fields.toSortedMap()}\n") }
+  version.assignments.entries.sortedBy { "${it.key}" }.forEach { text.append("assignment ${it.key} ${it.value.toSortedMap()}\n") }
+  version.daysOff.sortedBy { "$it" }.forEach { text.append("days off $it\n") }
+  version.holidays.toSortedMap().forEach { text.append("holiday ${it.key} ${it.value.toSortedMap()}\n") }
+  version.baselines.toSortedMap().forEach { text.append("baseline ${it.key} ${it.value}\n") }
+  return text.toString()
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // XML helpers
 
