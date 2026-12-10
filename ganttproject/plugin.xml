@@ -26,6 +26,11 @@
     <extension-point id="OptionPageProvider" name="OptionPageProvider"/>
     <extension-point id="search" name="SearchService"/>
 
+    <!-- GanttProject Ubiqam edition: holiday calendars of this edition. One replaces the upstream calendar of the same
+         country (ubiqam_il.calendar replaces i18n_il.calendar). -->
+    <extension point="net.sourceforge.ganttproject.calendar">
+        <bundle path="calendar" pattern="ubiqam_.*\.calendar"/>
+    </extension>
     <extension point="org.eclipse.core.runtime.applications" id="GanttProject">
         <application>
             <run class="net.sourceforge.ganttproject.application.MainApplication"/>

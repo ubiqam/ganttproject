@@ -1,5 +1,6 @@
 /*
  * Copyright 2013-2024 BarD Software s.r.o., Dmitry Barashev.
+ * Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): an event without an end date is a one-day event.
  *
  * This file is part of GanttProject, an opensource project management tool.
  *
@@ -63,14 +64,25 @@ class IcsImport {
           continue;
         }
         var eventStartDate = event.getDateTimeStart().get().getDate();
-        if (event.getDateTimeEnd().isEmpty()) {
-          LOGGER.debug("No end date found, using start date instead. Event={}", new Object[] {event}, Collections.emptyMap());
+        // Without DTEND, the end comes from DURATION; without both, the event takes one day (RFC 5545, 3.6.1).
+        // Many holiday calendars publish their days this way.
+        Temporal eventEndDate = event.getDateTimeEnd().map(DateProperty::getDate).orElse(null);
+        if (eventEndDate == null) {
+          eventEndDate = event.getProperty(Property.DURATION).map(it -> {
+            try {
+              return eventStartDate.plus(((net.fortuna.ical4j.model.property.Duration) it).getDuration());
+            } catch (RuntimeException e) {
+              return null;
+            }
+          }).orElse(eventStartDate);
         }
-        var eventEndDate = event.getDateTimeEnd().map(DateProperty::getDate).orElse(eventStartDate);
         TimeDuration oneDay = GPTimeUnitStack.createLength(GPTimeUnitStack.DAY, 1);
         if (eventEndDate != null) {
           java.util.Date startDate = GPTimeUnitStack.DAY.adjustLeft(getDate(eventStartDate));
           java.util.Date endDate = GPTimeUnitStack.DAY.adjustLeft(getDate(eventEndDate));
+          if (!endDate.after(startDate)) {
+            endDate = GPCalendarCalc.PLAIN.shiftDate(startDate, oneDay);
+          }
           var recursYearly = new AtomicBoolean(false);
           event.getProperty(Property.RRULE).ifPresent(it -> {
             if (it instanceof RRule<?> recurrenceRule) {

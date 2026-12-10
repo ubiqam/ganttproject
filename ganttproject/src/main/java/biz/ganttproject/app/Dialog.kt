@@ -1,5 +1,6 @@
 /*
 Copyright 2019 BarD Software s.r.o
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): the same rules for OK, Enter and Esc in every dialog.
 
 This file is part of GanttProject, an open-source project management tool.
 
@@ -123,8 +124,10 @@ fun dialogFxBuild(owner: Window? = null, id: String? = null, contentBuilder: (Di
               dialogStack.removeLast()
             }
           }
-          window.onCloseRequest = EventHandler {
-            window.hide()
+          // Closing the window is the same as Cancel.
+          window.onCloseRequest = EventHandler { evt ->
+            evt.consume()
+            dialogBuildApi.cancelAndHide()
           }
           isResizable = true
         }
@@ -206,6 +209,8 @@ interface DialogController {
   fun walkTree(walker: (Node)->Unit)
   var frameStyle: FrameStyle
   var beforeShow: () -> Unit
+  /** Called when OK is pressed, before the dialog does anything; false keeps the dialog open. */
+  var beforeOk: () -> Boolean
   var onShown: () -> Unit
   var onClosed: () -> Unit
 }
@@ -217,6 +222,7 @@ interface DialogController {
 class DialogControllerSwing : DialogController {
   private var buttonPaneNode: Node? = null
   override var beforeShow: () -> Unit = {}
+  override var beforeOk: () -> Boolean = { true }
   override var onShown: () -> Unit = {}
   override var onClosed: () -> Unit = {}
   set(value) {
@@ -422,6 +428,7 @@ class DialogControllerFx(private val dialogPane: DialogPaneExt, private val dial
   override var frameStyle: FrameStyle = FrameStyle.NATIVE_FRAME
 
   override var beforeShow: () -> Unit = {}
+  override var beforeOk: () -> Boolean = { true }
   override var onShown: () -> Unit = {}
     set(value) {
       val prevValue = field
@@ -436,6 +443,9 @@ class DialogControllerFx(private val dialogPane: DialogPaneExt, private val dial
   }
   private var content: Node = Region()
   private var cancelAction: CancelAction? = null
+  private var okButton: Button? = null
+  private var isEscCloseEnabled = true
+  private var areKeysHandled = false
 
   init {
     dialog.onShowing = EventHandler{ beforeShow() }
@@ -484,10 +494,51 @@ class DialogControllerFx(private val dialogPane: DialogPaneExt, private val dial
           btn.text = action.name
         }
       }
+      if (action is OkAction) {
+        okButton = btn
+        // What is being typed is kept first; then the dialog checks it and stays open if something is wrong.
+        // Consuming the event here stops both the action and the closing of the dialog.
+        btn.addEventFilter(ActionEvent.ACTION) { evt ->
+          commitPendingEdits(dialogPane.scene)
+          if (!beforeOk()) {
+            evt.consume()
+          }
+        }
+      }
       btn.onAction = EventHandler {
         action.actionPerformed(null)
       }
       code(btn)
+    }
+  }
+
+  /** Esc and the close button of the window: the same as Cancel. */
+  fun cancelAndHide() {
+    cancelAction?.actionPerformed(null)
+    hide()
+  }
+
+  private fun onKeyPressed(evt: KeyEvent) {
+    val scene = dialogPane.scene ?: return
+    val focused = scene.focusOwner
+    when (evt.code) {
+      KeyCode.ESCAPE -> {
+        // Esc closes a drop-down list or ends the editing of a table cell first.
+        if (!isEscCloseEnabled || isPopupShowing(scene.window) || isInEditedCell(focused)) return
+        evt.consume()
+        cancelAndHide()
+      }
+      KeyCode.ENTER -> {
+        // Enter keeps what is typed in the field and presses OK, in every field except a multi-line one;
+        // in a drop-down list it chooses the item, and on a focused button it presses that button.
+        val ok = okButton ?: return
+        if (evt.isShortcutDown || evt.isAltDown || evt.isShiftDown || ok.isDisabled || !ok.isVisible) return
+        if (focused is TextArea || focused is Button || isPopupShowing(scene.window)) return
+        evt.consume()
+        commitPendingEdits(scene)
+        ok.fire()
+      }
+      else -> {}
     }
   }
 
@@ -518,14 +569,11 @@ class DialogControllerFx(private val dialogPane: DialogPaneExt, private val dial
   }
 
   override fun setEscCloseEnabled(value: Boolean) {
-    this.dialog.dialogPane.scene.addEventFilter(KeyEvent.KEY_PRESSED) { evt ->
-      if (evt.code == KeyCode.ESCAPE) {
-        evt.consume()
-        hide()
-      }
+    isEscCloseEnabled = value
+    if (!areKeysHandled) {
+      areKeysHandled = true
+      this.dialog.dialogPane.scene.addEventFilter(KeyEvent.KEY_PRESSED, ::onKeyPressed)
     }
-    this.dialog.dialogPane.scene.accelerators[KeyCombination.keyCombination("ESC")] = Runnable { hide() }
-    this.cancelAction?.actionPerformed(null)
   }
 
   override fun walkTree(walker: (Node) -> Unit) {
@@ -584,6 +632,7 @@ class DialogControllerFx(private val dialogPane: DialogPaneExt, private val dial
 class DialogControllerPane(private val root: BorderPane) : DialogController {
   private var buttonPaneNodeWrapper = StackPane()
   override var beforeShow: () -> Unit = {}
+  override var beforeOk: () -> Boolean = { true }
   override var onShown: () -> Unit = {}
   override var onClosed: () -> Unit = {}
 

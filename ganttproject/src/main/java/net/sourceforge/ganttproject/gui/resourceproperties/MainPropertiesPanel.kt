@@ -1,6 +1,7 @@
 /*
 Copyright 2025 Dmitry Barashev,  BarD Software s.r.o
-Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (Availability % field).
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (Availability % field); values
+checked on OK.
 
 This file is part of GanttProject, an open-source project management tool.
 
@@ -29,6 +30,7 @@ import biz.ganttproject.core.option.ObservableInt
 import biz.ganttproject.core.option.ObservableMoney
 import biz.ganttproject.core.option.ObservableString
 import javafx.collections.FXCollections
+import javafx.collections.MapChangeListener
 import javafx.geometry.Insets
 import javafx.scene.layout.Background
 import javafx.scene.layout.BackgroundFill
@@ -93,8 +95,18 @@ class MainPropertiesPanel(private val resource: HumanResource, private val partT
       numeric(totalLoadOption)
     }
     onRequestFocus = pane::requestFocus
+    // What is wrong with a value is shown under the field, and next to the buttons of the dialog.
+    pane.validationErrors.addListener(MapChangeListener {
+      validationErrors.setAll(pane.validationErrors.values)
+    })
     children.add(pane.node)
   }
+
+  /** True if all the values of this tab are valid (checked when OK is pressed). */
+  fun validate(): Boolean = validationErrors.isEmpty()
+
+  /** The column of the availability, shown on this tab rather than on the Custom Columns tab. */
+  fun availabilityColumn() = if (availabilityOption != null) partTime?.availabilityDef() else null
 
   fun requestFocus() = onRequestFocus()
 

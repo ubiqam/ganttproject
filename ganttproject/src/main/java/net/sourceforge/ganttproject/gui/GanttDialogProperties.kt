@@ -1,7 +1,8 @@
 /*
 GanttProject is an opensource project management tool.
 Copyright (C) 2011 GanttProject Team
-Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (recalculation on OK).
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (recalculation on OK); the values are
+checked before OK; the task is saved before its links.
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -38,17 +39,21 @@ class GanttDialogProperties(private val tasks: Array<GanttTask?>) {
 
         val okAction = OkAction.create("ok") {
             uiFacade.getUndoManager().undoableEdit(language.getText("properties.changed"), Runnable {
-                val mutator = taskPropertiesController.save()
-                mutator.commit()
-                // Part-time resources (Ubiqam edition): recalculate now, as a part of this undoable edit.
-                PartTimeScheduler.of(tasks[0]!!.manager)?.flushNow()
-                try {
-                    project.taskManager.getAlgorithmCollection().recalculateTaskScheduleAlgorithm.run()
-                } catch (e: TaskDependencyException) {
-                    if (!GPLogger.log(e)) {
-                        e.printStackTrace()
+                val apply = {
+                    val mutator = taskPropertiesController.save()
+                    mutator.commit()
+                    taskPropertiesController.saveLinksAndAssignments()
+                    try {
+                        project.taskManager.getAlgorithmCollection().recalculateTaskScheduleAlgorithm.run()
+                    } catch (e: TaskDependencyException) {
+                        if (!GPLogger.log(e)) {
+                            e.printStackTrace()
+                        }
                     }
                 }
+                // Part-time resources (Ubiqam edition): recalculate now, on this thread, as a part of this
+                // undoable edit.
+                PartTimeScheduler.of(tasks[0]!!.manager)?.editNow(apply) ?: apply()
                 uiFacade.refresh()
                 uiFacade.getActiveChart().focus()
             })
@@ -106,6 +111,7 @@ class GanttDialogProperties(private val tasks: Array<GanttTask?>) {
         )
 
         val actions = listOf(okAction, cancelAction)
-        propertiesDialog(title, "taskProperties", actions, taskPropertiesController.validationErrors, tabProviders)
+        propertiesDialog(title, "taskProperties", actions, taskPropertiesController.validationErrors, tabProviders,
+            validate = taskPropertiesController::validate)
     }
 }

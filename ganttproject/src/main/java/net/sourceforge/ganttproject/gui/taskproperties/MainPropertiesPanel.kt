@@ -1,6 +1,7 @@
 /*
 Copyright 2025 Dmitry Barashev,  BarD Software s.r.o
-Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (Work field, calculated duration).
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (Work field, calculated duration,
+days off); the start is checked against the links on OK.
 
 This file is part of GanttProject, an open-source project management tool.
 
@@ -25,7 +26,7 @@ import biz.ganttproject.core.chart.render.Style
 import biz.ganttproject.core.chart.render.TaskTexture
 import biz.ganttproject.core.option.*
 import biz.ganttproject.core.time.GanttCalendar
-import net.sourceforge.ganttproject.task.ResourceAssignment
+import net.sourceforge.ganttproject.resource.HumanResource
 import net.sourceforge.ganttproject.task.PartTimeText
 import net.sourceforge.ganttproject.task.PartTimeScheduler
 import net.sourceforge.ganttproject.task.PartTimeRule
@@ -114,11 +115,12 @@ class MainPropertiesPanel(private val task: Task, private val taskView: TaskView
   private var onRequestFocus = {}
 
   // Part-time resources (Ubiqam edition): the duration is calculated from the work and the pace of the people
-  // on the task (Duration = work / pace). Null if the project doesn't use them or the task is a milestone or a
-  // summary task.
+  // on the task, day by day from the start, a day off of a person counting as a day without their pace.
+  // Null if the project doesn't use them or the task is a milestone or a summary task.
   private val partTime = PartTimeScheduler.of(task.manager)?.takeIf { it.isControlled(task) }
-  private var pace = partTime?.rateFor(task) ?: 100.0
-  private val isComplete = task.completionPercentage >= 100
+  // The people on the task and their loads, as edited on the Resources tab.
+  private var loads: List<Pair<HumanResource, Double?>> = task.assignments.map { it.resource to PartTimeScheduler.loadOf(it) }
+  private var pace = partTime?.rateForLoads(loads) ?: 100.0
   private val originalWork: Double? = partTime?.let { it.work(task) ?: (task.duration.length * pace / 100.0) }
   private val workOption = partTime?.let {
     ObservableString("work", originalWork?.let(PartTimeRule::formatNumber) ?: "", validator = { text ->
@@ -127,6 +129,11 @@ class MainPropertiesPanel(private val task: Task, private val taskView: TaskView
       text
     })
   }
+  // The dates of a summary task come from its subtasks.
+  private val isSummary = task.manager.taskHierarchy.hasNestedTasks(task)
+  private var leftSheet: PropertySheet? = null
+  // Fields with a problem found on OK (rather than while typing): cleared when the field is changed or OK is pressed.
+  private val checkedOnOk = mutableSetOf<ObservableProperty<*>>()
   private val workHint = Label().also {
     it.tooltip = Tooltip(PartTimeText.text("partTime.work.tooltipText",
       "Days of work for one full-time person. Duration = work ÷ pace, where pace is the sum of Availability % × load of the people on the task."))
@@ -142,14 +149,20 @@ class MainPropertiesPanel(private val task: Task, private val taskView: TaskView
 
     onHasEarliestStartChange(hasEarliestStart.value)
 
+    if (isSummary) {
+      lockCalculatedDates()
+      taskDatesController.startDateOption.setWritable(false)
+    }
     if (workOption != null) {
       // Only the start date and the work are edited; the duration and the end date are calculated.
       lockCalculatedDates()
       milestoneOption.addWatcher { event -> if (!event.newValue) lockCalculatedDates() }
-      workOption.setWritable(!isComplete)
       workOption.addWatcher { updateDuration() }
+      // A task moved onto the days off of its people gets longer.
+      taskDatesController.startDateOption.addWatcher { updateDuration() }
       updateWorkHint()
     }
+    taskDatesController.startDateOption.addWatcher { clearCheckedOnOk(taskDatesController.startDateOption) }
   }
 
   private fun lockCalculatedDates() {
@@ -158,33 +171,82 @@ class MainPropertiesPanel(private val task: Task, private val taskView: TaskView
     taskDatesController.schedulingOptions.setWritable(false)
   }
 
+  private fun clearCheckedOnOk(property: ObservableProperty<*>) {
+    if (checkedOnOk.remove(property)) {
+      leftSheet?.validationErrors?.remove(property)
+    }
+  }
+
   private fun parseWork(text: String?): Double? =
     text?.trim()?.toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() }
 
   private fun updateWorkHint() {
-    workHint.text = if (isComplete) {
-      PartTimeText.text("partTime.work.complete", "100% complete: the duration is kept")
-    } else {
-      PartTimeText.text("partTime.work.hint", "pace: {0}% of one full-timer",
-        PartTimeRule.formatNumber(Math.round(pace * 100) / 100.0))
-    }
+    workHint.text = PartTimeText.text("partTime.work.hint", "pace: {0}% of one full-timer",
+      PartTimeRule.formatNumber(Math.round(pace * 100) / 100.0))
   }
 
   private fun updateDuration() {
-    if (isComplete || milestoneOption.value) return
+    if (milestoneOption.value) return
+    val partTime = partTime ?: return
     val work = parseWork(workOption?.value) ?: return
-    val length = PartTimeRule.durationFor(work, pace)
+    val start = taskDatesController.startDateOption.value?.let(DateParser::toJavaDate) ?: return
+    val length = partTime.durationForLoads(start, work, loads)
     if (length != taskDatesController.durationOption.value) {
       taskDatesController.durationOption.set(length, this)
     }
   }
 
   /** People or loads were changed on the Resources tab: the pace changes, and with it the duration. */
-  fun setAssignments(assignments: Collection<ResourceAssignment>) {
+  fun setLoads(loads: List<Pair<HumanResource, Double?>>) {
     val partTime = partTime ?: return
-    pace = partTime.rateFor(assignments)
+    this.loads = loads
+    pace = partTime.rateForLoads(loads)
     updateWorkHint()
     updateDuration()
+  }
+
+  /**
+   * Checks, when OK is pressed, the values of this tab which depend on the other tabs: a start typed by the user
+   * which the links ([links], as edited on the Predecessors tab) or the earliest start don't allow is marked, with
+   * a caption which says why, rather than being moved by the scheduler. True if nothing is wrong.
+   */
+  fun validate(links: List<PendingLink>): Boolean {
+    checkedOnOk.toList().forEach(::clearCheckedOnOk)
+    if (validationErrors.isNotEmpty()) return false
+    val startOption = taskDatesController.startDateOption
+    val start = startOption.value ?: return false
+    if (isSummary || start == task.start.toLocalDate()) return true
+    // With the scheduler switched off, links don't move tasks: any start stays as typed.
+    if (!task.manager.algorithmCollection.scheduler.isEnabled) return true
+    val typed = DateParser.toJavaDate(start)
+    val earliest = if (hasEarliestStart.value) earliestStartOption.value?.let(DateParser::toJavaDate) else null
+    val duration = if (milestoneOption.value) 0 else taskDatesController.durationOption.value
+    val scheduled = scheduledStart(task, typed, duration, links, earliest)
+    if (isSameStart(task, scheduled.start, typed)) return true
+    val date = task.manager.calendar.findClosestWorkingTime(scheduled.start)
+    val dateText = GanttLanguage.getInstance().shortDateConverter.toString(DateParser.toLocalDate(date)) ?: ""
+    val isTooEarly = scheduled.start.after(typed)
+    val message = when (val reason = scheduled.reason) {
+      is StartReason.Link -> when {
+        isTooEarly && reason.isInherited -> PartTimeText.text("start.after.summary",
+          "Can''t start before {0}: its summary task comes after \"{1}\"", dateText, reason.predecessor.name)
+        isTooEarly -> PartTimeText.text("start.after",
+          "Can''t start before {0}: it comes after \"{1}\"", dateText, reason.predecessor.name)
+        reason.isInherited -> PartTimeText.text("start.strong.summary",
+          "Must start on {0}: its summary task is strongly linked to \"{1}\"", dateText, reason.predecessor.name)
+        else -> PartTimeText.text("start.strong",
+          "Must start on {0}: it is strongly linked to \"{1}\" (make the link rubber to start later)", dateText,
+          reason.predecessor.name)
+      }
+      is StartReason.EarliestStart ->
+        if (isTooEarly) PartTimeText.text("start.earliest", "Can''t start before {0}: its earliest start", dateText)
+        else PartTimeText.text("start.earliest.pinned",
+          "Must start on {0}: a task with an earliest start and no predecessors starts on its earliest start", dateText)
+      null -> PartTimeText.text("start.moved", "The links of this task move it to {0}", dateText)
+    }
+    leftSheet?.validationErrors?.put(startOption, message)
+    checkedOnOk.add(startOption)
+    return false
   }
 
   /**
@@ -279,6 +341,7 @@ class MainPropertiesPanel(private val task: Task, private val taskView: TaskView
       }
     }
     onRequestFocus = leftPane::requestFocus
+    leftSheet = leftPane
 
     val grid = GridPane()
 

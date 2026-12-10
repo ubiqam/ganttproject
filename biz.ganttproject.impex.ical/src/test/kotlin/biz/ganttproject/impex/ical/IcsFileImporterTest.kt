@@ -1,5 +1,6 @@
 /*
  * Copyright 2024 BarD Software s.r.o., Dmitry Barashev.
+ * Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): events without an end date.
  *
  * This file is part of GanttProject, an opensource project management tool.
  *
@@ -54,5 +55,38 @@ class IcsFileImporterTest {
     assertEquals(DateParser.parse("2023-12-07"), events[0].date)
     assertEquals("Chanukah: 1 Candle", events[0].title)
     assertEquals(CalendarEvent.Type.HOLIDAY ,events[0].type)
+  }
+
+  @Test
+  fun `an event without an end date takes one day`() {
+    val ics = """
+      BEGIN:VCALENDAR
+      VERSION:2.0
+      PRODID:-//test//EN
+      BEGIN:VEVENT
+      UID:1
+      DTSTAMP:20250101T000000Z
+      DTSTART;VALUE=DATE:20251002
+      SUMMARY:Yom Kippur
+      END:VEVENT
+      BEGIN:VEVENT
+      UID:2
+      DTSTAMP:20250101T000000Z
+      DTSTART;VALUE=DATE:20250923
+      DURATION:P2D
+      SUMMARY:Rosh Hashana
+      END:VEVENT
+      BEGIN:VEVENT
+      UID:3
+      DTSTAMP:20250101T000000Z
+      DTSTART:20251007T090000
+      SUMMARY:Sukkot
+      END:VEVENT
+      END:VCALENDAR
+    """.trimIndent().replace("\n", "\r\n")
+    val events = IcsImport.readEvents(ics.byteInputStream()).sortedBy { it.date }
+    assertEquals(listOf("2025-09-23", "2025-09-24", "2025-10-02", "2025-10-07").map { DateParser.parse(it) },
+      events.map { it.date })
+    assertEquals(listOf("Rosh Hashana", "Rosh Hashana", "Yom Kippur", "Sukkot"), events.map { it.title })
   }
 }

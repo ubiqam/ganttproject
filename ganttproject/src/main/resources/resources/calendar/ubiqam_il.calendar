@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<calendar id="il" name="Israel Holidays 2025-2035" type="country">
+<!-- GanttProject Ubiqam edition. HOLIDAY: the official rest days (no work). NEUTRAL: eves, Chol HaMoed and memorial
+     days, which are working days, listed for information. Computed with the Hebrew calendar and the Israeli rules
+     for moving Yom HaShoah, Yom HaZikaron and Yom HaAtzmaut, and checked date by date against www.hebcal.com. -->
+<date year="2025" month="4" date="12" type="NEUTRAL"><![CDATA[Erev Pesach]]></date>
+<date year="2025" month="4" date="13" type="HOLIDAY"><![CDATA[Pesach I]]></date>
+<date year="2025" month="4" date="14" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2025" month="4" date="15" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2025" month="4" date="16" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2025" month="4" date="17" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2025" month="4" date="18" type="NEUTRAL"><![CDATA[Erev Pesach VII]]></date>
+<date year="2025" month="4" date="19" type="HOLIDAY"><![CDATA[Pesach VII]]></date>
+<date year="2025" month="4" date="24" type="NEUTRAL"><![CDATA[Yom HaShoah]]></date>
+<date year="2025" month="4" date="30" type="NEUTRAL"><![CDATA[Yom HaZikaron]]></date>
+<date year="2025" month="5" date="1" type="HOLIDAY"><![CDATA[Yom HaAtzmaut]]></date>
+<date year="2025" month="6" date="1" type="NEUTRAL"><![CDATA[Erev Shavuot]]></date>
+<date year="2025" month="6" date="2" type="HOLIDAY"><![CDATA[Shavuot]]></date>
+<date year="2025" month="9" date="22" type="NEUTRAL"><![CDATA[Erev Rosh Hashana]]></date>
+<date year="2025" month="9" date="23" type="HOLIDAY"><![CDATA[Rosh Hashana I]]></date>
+<date year="2025" month="9" date="24" type="HOLIDAY"><![CDATA[Rosh Hashana II]]></date>
+<date year="2025" month="10" date="1" type="NEUTRAL"><![CDATA[Erev Yom Kippur]]></date>
+<date year="2025" month="10" date="2" type="HOLIDAY"><![CDATA[Yom Kippur]]></date>
+<date year="2025" month="10" date="6" type="NEUTRAL"><![CDATA[Erev Sukkot]]></date>
+<date year="2025" month="10" date="7" type="HOLIDAY"><![CDATA[Sukkot I]]></date>
+<date year="2025" month="10" date="8" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2025" month="10" date="9" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2025" month="10" date="10" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2025" month="10" date="11" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2025" month="10" date="12" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2025" month="10" date="13" type="NEUTRAL"><![CDATA[Hoshana Raba (Erev Shemini Atzeret)]]></date>
+<date year="2025" month="10" date="14" type="HOLIDAY"><![CDATA[Shemini Atzeret / Simchat Torah]]></date>
+<date year="2026" month="4" date="1" type="NEUTRAL"><![CDATA[Erev Pesach]]></date>
+<date year="2026" month="4" date="2" type="HOLIDAY"><![CDATA[Pesach I]]></date>
+<date year="2026" month="4" date="3" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2026" month="4" date="4" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2026" month="4" date="5" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2026" month="4" date="6" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2026" month="4" date="7" type="NEUTRAL"><![CDATA[Erev Pesach VII]]></date>
+<date year="2026" month="4" date="8" type="HOLIDAY"><![CDATA[Pesach VII]]></date>
+<date year="2026" month="4" date="14" type="NEUTRAL"><![CDATA[Yom HaShoah]]></date>
+<date year="2026" month="4" date="21" type="NEUTRAL"><![CDATA[Yom HaZikaron]]></date>
+<date year="2026" month="4" date="22" type="HOLIDAY"><![CDATA[Yom HaAtzmaut]]></date>
+<date year="2026" month="5" date="21" type="NEUTRAL"><![CDATA[Erev Shavuot]]></date>
+<date year="2026" month="5" date="22" type="HOLIDAY"><![CDATA[Shavuot]]></date>
+<date year="2026" month="9" date="11" type="NEUTRAL"><![CDATA[Erev Rosh Hashana]]></date>
+<date year="2026" month="9" date="12" type="HOLIDAY"><![CDATA[Rosh Hashana I]]></date>
+<date year="2026" month="9" date="13" type="HOLIDAY"><![CDATA[Rosh Hashana II]]></date>
+<date year="2026" month="9" date="20" type="NEUTRAL"><![CDATA[Erev Yom Kippur]]></date>
+<date year="2026" month="9" date="21" type="HOLIDAY"><![CDATA[Yom Kippur]]></date>
+<date year="2026" month="9" date="25" type="NEUTRAL"><![CDATA[Erev Sukkot]]></date>
+<date year="2026" month="9" date="26" type="HOLIDAY"><![CDATA[Sukkot I]]></date>
+<date year="2026" month="9" date="27" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2026" month="9" date="28" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2026" month="9" date="29" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2026" month="9" date="30" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2026" month="10" date="1" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2026" month="10" date="2" type="NEUTRAL"><![CDATA[Hoshana Raba (Erev Shemini Atzeret)]]></date>
+<date year="2026" month="10" date="3" type="HOLIDAY"><![CDATA[Shemini Atzeret / Simchat Torah]]></date>
+<date year="2027" month="4" date="21" type="NEUTRAL"><![CDATA[Erev Pesach]]></date>
+<date year="2027" month="4" date="22" type="HOLIDAY"><![CDATA[Pesach I]]></date>
+<date year="2027" month="4" date="23" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2027" month="4" date="24" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2027" month="4" date="25" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2027" month="4" date="26" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2027" month="4" date="27" type="NEUTRAL"><![CDATA[Erev Pesach VII]]></date>
+<date year="2027" month="4" date="28" type="HOLIDAY"><![CDATA[Pesach VII]]></date>
+<date year="2027" month="5" date="4" type="NEUTRAL"><![CDATA[Yom HaShoah]]></date>
+<date year="2027" month="5" date="11" type="NEUTRAL"><![CDATA[Yom HaZikaron]]></date>
+<date year="2027" month="5" date="12" type="HOLIDAY"><![CDATA[Yom HaAtzmaut]]></date>
+<date year="2027" month="6" date="10" type="NEUTRAL"><![CDATA[Erev Shavuot]]></date>
+<date year="2027" month="6" date="11" type="HOLIDAY"><![CDATA[Shavuot]]></date>
+<date year="2027" month="10" date="1" type="NEUTRAL"><![CDATA[Erev Rosh Hashana]]></date>
+<date year="2027" month="10" date="2" type="HOLIDAY"><![CDATA[Rosh Hashana I]]></date>
+<date year="2027" month="10" date="3" type="HOLIDAY"><![CDATA[Rosh Hashana II]]></date>
+<date year="2027" month="10" date="10" type="NEUTRAL"><![CDATA[Erev Yom Kippur]]></date>
+<date year="2027" month="10" date="11" type="HOLIDAY"><![CDATA[Yom Kippur]]></date>
+<date year="2027" month="10" date="15" type="NEUTRAL"><![CDATA[Erev Sukkot]]></date>
+<date year="2027" month="10" date="16" type="HOLIDAY"><![CDATA[Sukkot I]]></date>
+<date year="2027" month="10" date="17" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2027" month="10" date="18" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2027" month="10" date="19" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2027" month="10" date="20" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2027" month="10" date="21" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2027" month="10" date="22" type="NEUTRAL"><![CDATA[Hoshana Raba (Erev Shemini Atzeret)]]></date>
+<date year="2027" month="10" date="23" type="HOLIDAY"><![CDATA[Shemini Atzeret / Simchat Torah]]></date>
+<date year="2028" month="4" date="10" type="NEUTRAL"><![CDATA[Erev Pesach]]></date>
+<date year="2028" month="4" date="11" type="HOLIDAY"><![CDATA[Pesach I]]></date>
+<date year="2028" month="4" date="12" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2028" month="4" date="13" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2028" month="4" date="14" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2028" month="4" date="15" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2028" month="4" date="16" type="NEUTRAL"><![CDATA[Erev Pesach VII]]></date>
+<date year="2028" month="4" date="17" type="HOLIDAY"><![CDATA[Pesach VII]]></date>
+<date year="2028" month="4" date="24" type="NEUTRAL"><![CDATA[Yom HaShoah]]></date>
+<date year="2028" month="5" date="1" type="NEUTRAL"><![CDATA[Yom HaZikaron]]></date>
+<date year="2028" month="5" date="2" type="HOLIDAY"><![CDATA[Yom HaAtzmaut]]></date>
+<date year="2028" month="5" date="30" type="NEUTRAL"><![CDATA[Erev Shavuot]]></date>
+<date year="2028" month="5" date="31" type="HOLIDAY"><![CDATA[Shavuot]]></date>
+<date year="2028" month="9" date="20" type="NEUTRAL"><![CDATA[Erev Rosh Hashana]]></date>
+<date year="2028" month="9" date="21" type="HOLIDAY"><![CDATA[Rosh Hashana I]]></date>
+<date year="2028" month="9" date="22" type="HOLIDAY"><![CDATA[Rosh Hashana II]]></date>
+<date year="2028" month="9" date="29" type="NEUTRAL"><![CDATA[Erev Yom Kippur]]></date>
+<date year="2028" month="9" date="30" type="HOLIDAY"><![CDATA[Yom Kippur]]></date>
+<date year="2028" month="10" date="4" type="NEUTRAL"><![CDATA[Erev Sukkot]]></date>
+<date year="2028" month="10" date="5" type="HOLIDAY"><![CDATA[Sukkot I]]></date>
+<date year="2028" month="10" date="6" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2028" month="10" date="7" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2028" month="10" date="8" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2028" month="10" date="9" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2028" month="10" date="10" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2028" month="10" date="11" type="NEUTRAL"><![CDATA[Hoshana Raba (Erev Shemini Atzeret)]]></date>
+<date year="2028" month="10" date="12" type="HOLIDAY"><![CDATA[Shemini Atzeret / Simchat Torah]]></date>
+<date year="2029" month="3" date="30" type="NEUTRAL"><![CDATA[Erev Pesach]]></date>
+<date year="2029" month="3" date="31" type="HOLIDAY"><![CDATA[Pesach I]]></date>
+<date year="2029" month="4" date="1" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2029" month="4" date="2" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2029" month="4" date="3" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2029" month="4" date="4" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2029" month="4" date="5" type="NEUTRAL"><![CDATA[Erev Pesach VII]]></date>
+<date year="2029" month="4" date="6" type="HOLIDAY"><![CDATA[Pesach VII]]></date>
+<date year="2029" month="4" date="12" type="NEUTRAL"><![CDATA[Yom HaShoah]]></date>
+<date year="2029" month="4" date="18" type="NEUTRAL"><![CDATA[Yom HaZikaron]]></date>
+<date year="2029" month="4" date="19" type="HOLIDAY"><![CDATA[Yom HaAtzmaut]]></date>
+<date year="2029" month="5" date="19" type="NEUTRAL"><![CDATA[Erev Shavuot]]></date>
+<date year="2029" month="5" date="20" type="HOLIDAY"><![CDATA[Shavuot]]></date>
+<date year="2029" month="9" date="9" type="NEUTRAL"><![CDATA[Erev Rosh Hashana]]></date>
+<date year="2029" month="9" date="10" type="HOLIDAY"><![CDATA[Rosh Hashana I]]></date>
+<date year="2029" month="9" date="11" type="HOLIDAY"><![CDATA[Rosh Hashana II]]></date>
+<date year="2029" month="9" date="18" type="NEUTRAL"><![CDATA[Erev Yom Kippur]]></date>
+<date year="2029" month="9" date="19" type="HOLIDAY"><![CDATA[Yom Kippur]]></date>
+<date year="2029" month="9" date="23" type="NEUTRAL"><![CDATA[Erev Sukkot]]></date>
+<date year="2029" month="9" date="24" type="HOLIDAY"><![CDATA[Sukkot I]]></date>
+<date year="2029" month="9" date="25" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2029" month="9" date="26" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2029" month="9" date="27" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2029" month="9" date="28" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2029" month="9" date="29" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2029" month="9" date="30" type="NEUTRAL"><![CDATA[Hoshana Raba (Erev Shemini Atzeret)]]></date>
+<date year="2029" month="10" date="1" type="HOLIDAY"><![CDATA[Shemini Atzeret / Simchat Torah]]></date>
+<date year="2030" month="4" date="17" type="NEUTRAL"><![CDATA[Erev Pesach]]></date>
+<date year="2030" month="4" date="18" type="HOLIDAY"><![CDATA[Pesach I]]></date>
+<date year="2030" month="4" date="19" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2030" month="4" date="20" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2030" month="4" date="21" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2030" month="4" date="22" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2030" month="4" date="23" type="NEUTRAL"><![CDATA[Erev Pesach VII]]></date>
+<date year="2030" month="4" date="24" type="HOLIDAY"><![CDATA[Pesach VII]]></date>
+<date year="2030" month="4" date="30" type="NEUTRAL"><![CDATA[Yom HaShoah]]></date>
+<date year="2030" month="5" date="7" type="NEUTRAL"><![CDATA[Yom HaZikaron]]></date>
+<date year="2030" month="5" date="8" type="HOLIDAY"><![CDATA[Yom HaAtzmaut]]></date>
+<date year="2030" month="6" date="6" type="NEUTRAL"><![CDATA[Erev Shavuot]]></date>
+<date year="2030" month="6" date="7" type="HOLIDAY"><![CDATA[Shavuot]]></date>
+<date year="2030" month="9" date="27" type="NEUTRAL"><![CDATA[Erev Rosh Hashana]]></date>
+<date year="2030" month="9" date="28" type="HOLIDAY"><![CDATA[Rosh Hashana I]]></date>
+<date year="2030" month="9" date="29" type="HOLIDAY"><![CDATA[Rosh Hashana II]]></date>
+<date year="2030" month="10" date="6" type="NEUTRAL"><![CDATA[Erev Yom Kippur]]></date>
+<date year="2030" month="10" date="7" type="HOLIDAY"><![CDATA[Yom Kippur]]></date>
+<date year="2030" month="10" date="11" type="NEUTRAL"><![CDATA[Erev Sukkot]]></date>
+<date year="2030" month="10" date="12" type="HOLIDAY"><![CDATA[Sukkot I]]></date>
+<date year="2030" month="10" date="13" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2030" month="10" date="14" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2030" month="10" date="15" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2030" month="10" date="16" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2030" month="10" date="17" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2030" month="10" date="18" type="NEUTRAL"><![CDATA[Hoshana Raba (Erev Shemini Atzeret)]]></date>
+<date year="2030" month="10" date="19" type="HOLIDAY"><![CDATA[Shemini Atzeret / Simchat Torah]]></date>
+<date year="2031" month="4" date="7" type="NEUTRAL"><![CDATA[Erev Pesach]]></date>
+<date year="2031" month="4" date="8" type="HOLIDAY"><![CDATA[Pesach I]]></date>
+<date year="2031" month="4" date="9" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2031" month="4" date="10" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2031" month="4" date="11" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2031" month="4" date="12" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2031" month="4" date="13" type="NEUTRAL"><![CDATA[Erev Pesach VII]]></date>
+<date year="2031" month="4" date="14" type="HOLIDAY"><![CDATA[Pesach VII]]></date>
+<date year="2031" month="4" date="21" type="NEUTRAL"><![CDATA[Yom HaShoah]]></date>
+<date year="2031" month="4" date="28" type="NEUTRAL"><![CDATA[Yom HaZikaron]]></date>
+<date year="2031" month="4" date="29" type="HOLIDAY"><![CDATA[Yom HaAtzmaut]]></date>
+<date year="2031" month="5" date="27" type="NEUTRAL"><![CDATA[Erev Shavuot]]></date>
+<date year="2031" month="5" date="28" type="HOLIDAY"><![CDATA[Shavuot]]></date>
+<date year="2031" month="9" date="17" type="NEUTRAL"><![CDATA[Erev Rosh Hashana]]></date>
+<date year="2031" month="9" date="18" type="HOLIDAY"><![CDATA[Rosh Hashana I]]></date>
+<date year="2031" month="9" date="19" type="HOLIDAY"><![CDATA[Rosh Hashana II]]></date>
+<date year="2031" month="9" date="26" type="NEUTRAL"><![CDATA[Erev Yom Kippur]]></date>
+<date year="2031" month="9" date="27" type="HOLIDAY"><![CDATA[Yom Kippur]]></date>
+<date year="2031" month="10" date="1" type="NEUTRAL"><![CDATA[Erev Sukkot]]></date>
+<date year="2031" month="10" date="2" type="HOLIDAY"><![CDATA[Sukkot I]]></date>
+<date year="2031" month="10" date="3" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2031" month="10" date="4" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2031" month="10" date="5" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2031" month="10" date="6" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2031" month="10" date="7" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2031" month="10" date="8" type="NEUTRAL"><![CDATA[Hoshana Raba (Erev Shemini Atzeret)]]></date>
+<date year="2031" month="10" date="9" type="HOLIDAY"><![CDATA[Shemini Atzeret / Simchat Torah]]></date>
+<date year="2032" month="3" date="26" type="NEUTRAL"><![CDATA[Erev Pesach]]></date>
+<date year="2032" month="3" date="27" type="HOLIDAY"><![CDATA[Pesach I]]></date>
+<date year="2032" month="3" date="28" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2032" month="3" date="29" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2032" month="3" date="30" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2032" month="3" date="31" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2032" month="4" date="1" type="NEUTRAL"><![CDATA[Erev Pesach VII]]></date>
+<date year="2032" month="4" date="2" type="HOLIDAY"><![CDATA[Pesach VII]]></date>
+<date year="2032" month="4" date="8" type="NEUTRAL"><![CDATA[Yom HaShoah]]></date>
+<date year="2032" month="4" date="14" type="NEUTRAL"><![CDATA[Yom HaZikaron]]></date>
+<date year="2032" month="4" date="15" type="HOLIDAY"><![CDATA[Yom HaAtzmaut]]></date>
+<date year="2032" month="5" date="15" type="NEUTRAL"><![CDATA[Erev Shavuot]]></date>
+<date year="2032" month="5" date="16" type="HOLIDAY"><![CDATA[Shavuot]]></date>
+<date year="2032" month="9" date="5" type="NEUTRAL"><![CDATA[Erev Rosh Hashana]]></date>
+<date year="2032" month="9" date="6" type="HOLIDAY"><![CDATA[Rosh Hashana I]]></date>
+<date year="2032" month="9" date="7" type="HOLIDAY"><![CDATA[Rosh Hashana II]]></date>
+<date year="2032" month="9" date="14" type="NEUTRAL"><![CDATA[Erev Yom Kippur]]></date>
+<date year="2032" month="9" date="15" type="HOLIDAY"><![CDATA[Yom Kippur]]></date>
+<date year="2032" month="9" date="19" type="NEUTRAL"><![CDATA[Erev Sukkot]]></date>
+<date year="2032" month="9" date="20" type="HOLIDAY"><![CDATA[Sukkot I]]></date>
+<date year="2032" month="9" date="21" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2032" month="9" date="22" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2032" month="9" date="23" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2032" month="9" date="24" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2032" month="9" date="25" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2032" month="9" date="26" type="NEUTRAL"><![CDATA[Hoshana Raba (Erev Shemini Atzeret)]]></date>
+<date year="2032" month="9" date="27" type="HOLIDAY"><![CDATA[Shemini Atzeret / Simchat Torah]]></date>
+<date year="2033" month="4" date="13" type="NEUTRAL"><![CDATA[Erev Pesach]]></date>
+<date year="2033" month="4" date="14" type="HOLIDAY"><![CDATA[Pesach I]]></date>
+<date year="2033" month="4" date="15" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2033" month="4" date="16" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2033" month="4" date="17" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2033" month="4" date="18" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2033" month="4" date="19" type="NEUTRAL"><![CDATA[Erev Pesach VII]]></date>
+<date year="2033" month="4" date="20" type="HOLIDAY"><![CDATA[Pesach VII]]></date>
+<date year="2033" month="4" date="26" type="NEUTRAL"><![CDATA[Yom HaShoah]]></date>
+<date year="2033" month="5" date="3" type="NEUTRAL"><![CDATA[Yom HaZikaron]]></date>
+<date year="2033" month="5" date="4" type="HOLIDAY"><![CDATA[Yom HaAtzmaut]]></date>
+<date year="2033" month="6" date="2" type="NEUTRAL"><![CDATA[Erev Shavuot]]></date>
+<date year="2033" month="6" date="3" type="HOLIDAY"><![CDATA[Shavuot]]></date>
+<date year="2033" month="9" date="23" type="NEUTRAL"><![CDATA[Erev Rosh Hashana]]></date>
+<date year="2033" month="9" date="24" type="HOLIDAY"><![CDATA[Rosh Hashana I]]></date>
+<date year="2033" month="9" date="25" type="HOLIDAY"><![CDATA[Rosh Hashana II]]></date>
+<date year="2033" month="10" date="2" type="NEUTRAL"><![CDATA[Erev Yom Kippur]]></date>
+<date year="2033" month="10" date="3" type="HOLIDAY"><![CDATA[Yom Kippur]]></date>
+<date year="2033" month="10" date="7" type="NEUTRAL"><![CDATA[Erev Sukkot]]></date>
+<date year="2033" month="10" date="8" type="HOLIDAY"><![CDATA[Sukkot I]]></date>
+<date year="2033" month="10" date="9" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2033" month="10" date="10" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2033" month="10" date="11" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2033" month="10" date="12" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2033" month="10" date="13" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2033" month="10" date="14" type="NEUTRAL"><![CDATA[Hoshana Raba (Erev Shemini Atzeret)]]></date>
+<date year="2033" month="10" date="15" type="HOLIDAY"><![CDATA[Shemini Atzeret / Simchat Torah]]></date>
+<date year="2034" month="4" date="3" type="NEUTRAL"><![CDATA[Erev Pesach]]></date>
+<date year="2034" month="4" date="4" type="HOLIDAY"><![CDATA[Pesach I]]></date>
+<date year="2034" month="4" date="5" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2034" month="4" date="6" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2034" month="4" date="7" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2034" month="4" date="8" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2034" month="4" date="9" type="NEUTRAL"><![CDATA[Erev Pesach VII]]></date>
+<date year="2034" month="4" date="10" type="HOLIDAY"><![CDATA[Pesach VII]]></date>
+<date year="2034" month="4" date="17" type="NEUTRAL"><![CDATA[Yom HaShoah]]></date>
+<date year="2034" month="4" date="24" type="NEUTRAL"><![CDATA[Yom HaZikaron]]></date>
+<date year="2034" month="4" date="25" type="HOLIDAY"><![CDATA[Yom HaAtzmaut]]></date>
+<date year="2034" month="5" date="23" type="NEUTRAL"><![CDATA[Erev Shavuot]]></date>
+<date year="2034" month="5" date="24" type="HOLIDAY"><![CDATA[Shavuot]]></date>
+<date year="2034" month="9" date="13" type="NEUTRAL"><![CDATA[Erev Rosh Hashana]]></date>
+<date year="2034" month="9" date="14" type="HOLIDAY"><![CDATA[Rosh Hashana I]]></date>
+<date year="2034" month="9" date="15" type="HOLIDAY"><![CDATA[Rosh Hashana II]]></date>
+<date year="2034" month="9" date="22" type="NEUTRAL"><![CDATA[Erev Yom Kippur]]></date>
+<date year="2034" month="9" date="23" type="HOLIDAY"><![CDATA[Yom Kippur]]></date>
+<date year="2034" month="9" date="27" type="NEUTRAL"><![CDATA[Erev Sukkot]]></date>
+<date year="2034" month="9" date="28" type="HOLIDAY"><![CDATA[Sukkot I]]></date>
+<date year="2034" month="9" date="29" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2034" month="9" date="30" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2034" month="10" date="1" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2034" month="10" date="2" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2034" month="10" date="3" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2034" month="10" date="4" type="NEUTRAL"><![CDATA[Hoshana Raba (Erev Shemini Atzeret)]]></date>
+<date year="2034" month="10" date="5" type="HOLIDAY"><![CDATA[Shemini Atzeret / Simchat Torah]]></date>
+<date year="2035" month="4" date="23" type="NEUTRAL"><![CDATA[Erev Pesach]]></date>
+<date year="2035" month="4" date="24" type="HOLIDAY"><![CDATA[Pesach I]]></date>
+<date year="2035" month="4" date="25" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2035" month="4" date="26" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2035" month="4" date="27" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2035" month="4" date="28" type="NEUTRAL"><![CDATA[Pesach (Chol HaMoed)]]></date>
+<date year="2035" month="4" date="29" type="NEUTRAL"><![CDATA[Erev Pesach VII]]></date>
+<date year="2035" month="4" date="30" type="HOLIDAY"><![CDATA[Pesach VII]]></date>
+<date year="2035" month="5" date="7" type="NEUTRAL"><![CDATA[Yom HaShoah]]></date>
+<date year="2035" month="5" date="14" type="NEUTRAL"><![CDATA[Yom HaZikaron]]></date>
+<date year="2035" month="5" date="15" type="HOLIDAY"><![CDATA[Yom HaAtzmaut]]></date>
+<date year="2035" month="6" date="12" type="NEUTRAL"><![CDATA[Erev Shavuot]]></date>
+<date year="2035" month="6" date="13" type="HOLIDAY"><![CDATA[Shavuot]]></date>
+<date year="2035" month="10" date="3" type="NEUTRAL"><![CDATA[Erev Rosh Hashana]]></date>
+<date year="2035" month="10" date="4" type="HOLIDAY"><![CDATA[Rosh Hashana I]]></date>
+<date year="2035" month="10" date="5" type="HOLIDAY"><![CDATA[Rosh Hashana II]]></date>
+<date year="2035" month="10" date="12" type="NEUTRAL"><![CDATA[Erev Yom Kippur]]></date>
+<date year="2035" month="10" date="13" type="HOLIDAY"><![CDATA[Yom Kippur]]></date>
+<date year="2035" month="10" date="17" type="NEUTRAL"><![CDATA[Erev Sukkot]]></date>
+<date year="2035" month="10" date="18" type="HOLIDAY"><![CDATA[Sukkot I]]></date>
+<date year="2035" month="10" date="19" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2035" month="10" date="20" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2035" month="10" date="21" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2035" month="10" date="22" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2035" month="10" date="23" type="NEUTRAL"><![CDATA[Sukkot (Chol HaMoed)]]></date>
+<date year="2035" month="10" date="24" type="NEUTRAL"><![CDATA[Hoshana Raba (Erev Shemini Atzeret)]]></date>
+<date year="2035" month="10" date="25" type="HOLIDAY"><![CDATA[Shemini Atzeret / Simchat Torah]]></date>
+</calendar>

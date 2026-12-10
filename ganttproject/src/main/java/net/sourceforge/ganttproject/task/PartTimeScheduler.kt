@@ -130,8 +130,11 @@ class PartTimeScheduler @JvmOverloads constructor(
    * Combined pace of [assignments] in percent of one full-time person: the sum of availability × load / 100.
    * 100 if there are none. Works with the pending assignments of the task dialog too.
    */
-  fun rateFor(assignments: Collection<ResourceAssignment>): Double =
-    PartTimeRule.rate(assignments.map { availability(it.resource) to loadOf(it) })
+  fun rateFor(assignments: Collection<ResourceAssignment>): Double = rateForLoads(loadsOf(assignments))
+
+  /** Like [rateFor], for people and their loads in percent (null: not valid, counted as 100). */
+  fun rateForLoads(people: Collection<Pair<HumanResource, Double?>>): Double =
+    PartTimeRule.rate(people.map { availability(it.first) to it.second })
 
   fun rateFor(task: Task): Double = rateFor(assignmentsOf(task))
 
@@ -140,11 +143,15 @@ class PartTimeScheduler @JvmOverloads constructor(
    * [assignments] (the task's own, or those being edited in the task dialog). It is counted day by day over the
    * project's working days: each day adds the pace of the people who are not off that day.
    */
-  fun durationFor(start: Date, work: Double, assignments: Collection<ResourceAssignment>): Int {
-    val rate = rateFor(assignments)
-    val people = assignments.map { a ->
-      Person(PartTimeRule.validPercent(availability(a.resource)) * PartTimeRule.validPercent(loadOf(a)) / 100.0,
-        a.resource.daysOff.map { it.start.time to it.finish.time })
+  fun durationFor(start: Date, work: Double, assignments: Collection<ResourceAssignment>): Int =
+    durationForLoads(start, work, loadsOf(assignments))
+
+  /** Like [durationFor], for people and their loads in percent: the people being edited in the task dialog. */
+  fun durationForLoads(start: Date, work: Double, loads: Collection<Pair<HumanResource, Double?>>): Int {
+    val rate = rateForLoads(loads)
+    val people = loads.map { (resource, load) ->
+      Person(PartTimeRule.validPercent(availability(resource)) * PartTimeRule.validPercent(load) / 100.0,
+        resource.daysOff.map { it.start.time to it.finish.time })
     }
     if (people.all { it.daysOff.isEmpty() }) return PartTimeRule.durationFor(work, rate)
     val days = WorkingDays(start)
@@ -155,6 +162,8 @@ class PartTimeScheduler @JvmOverloads constructor(
   }
 
   fun durationFor(task: Task, work: Double): Int = durationFor(task.start.time, work, assignmentsOf(task))
+
+  private fun loadsOf(assignments: Collection<ResourceAssignment>) = assignments.map { it.resource to loadOf(it) }
 
   /** A person's share of a task: their pace in percent, and their days off (start inclusive, end exclusive). */
   private class Person(val pace: Double, val daysOff: List<Pair<Date, Date>>) {
@@ -438,10 +447,12 @@ class PartTimeScheduler @JvmOverloads constructor(
     val outer = editThread
     editThread = Thread.currentThread()
     try {
-      return edit()
+      val result = edit()
+      // Still on this thread: the tasks moved by the recalculation are recalculated in the same go.
+      if (outer == null) flushNow()
+      return result
     } finally {
       editThread = outer
-      if (outer == null) flushNow()
     }
   }
 

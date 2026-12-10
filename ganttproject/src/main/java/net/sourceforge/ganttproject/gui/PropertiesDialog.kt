@@ -1,5 +1,6 @@
 /*
 Copyright 2025 Dmitry Barashev,  BarD Software s.r.o
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): OK checks the values and keeps the dialog open if one is wrong.
 
 This file is part of GanttProject, an open-source project management tool.
 
@@ -58,9 +59,13 @@ fun swingTab(title: String, createContents: ()->JComponent): PropertiesDialogTab
  * - a list of dialog actions.
  * - a list of tabs to be inserted into the tab pane.
  * - an observable list of validation errors to be shown in the dialog UI.
+ * - [validate], called when OK is pressed: the index of the tab to show if something is wrong (the dialog stays
+ *   open then), or null.
  */
+@JvmOverloads
 fun propertiesDialog(title: String, id: String, actions: List<GPAction>, validationErrors: ObservableList<String>,
-                     tabProviders: List<PropertiesDialogTabProvider>, setupCode: (DialogController)->Unit={}) {
+                     tabProviders: List<PropertiesDialogTabProvider>, setupCode: (DialogController)->Unit={},
+                     validate: () -> Int? = { null }) {
   dialog(title, id) { dialogController ->
     dialogController.addStyleSheet("/biz/ganttproject/app/ErrorPane.css");
     dialogController.addStyleSheet("/biz/ganttproject/app/TabPane.css");
@@ -89,6 +94,13 @@ fun propertiesDialog(title: String, id: String, actions: List<GPAction>, validat
     dialogController.setContent(tabbedPane);
     dialogController.setupButton(actions[0]);
     dialogController.setupButton(actions[1]);
+    dialogController.beforeOk = {
+      val tab = validate()
+      if (tab != null && tab in tabbedPane.tabs.indices) {
+        tabbedPane.selectionModel.select(tab)
+      }
+      tab == null
+    }
     //dialogController.setButtonPaneNode(errorPane.fxNode);
     dialogController.setEscCloseEnabled(true)
 

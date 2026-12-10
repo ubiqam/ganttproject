@@ -1,5 +1,6 @@
 /*
 Copyright 2003-2026 Dmitry Barashev, BarD Software s.r.o.
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): links applied on OK only, and checked.
 
 This file is part of GanttProject, an opensource project management tool.
 
@@ -18,8 +19,17 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
  */
 package net.sourceforge.ganttproject.gui.taskproperties
 
+import biz.ganttproject.app.DraftTextCell
 import biz.ganttproject.app.FXThread
 import biz.ganttproject.app.RootLocalizer
+import biz.ganttproject.app.afterThisEvent
+import biz.ganttproject.app.errorCaption
+import biz.ganttproject.app.showError
+import net.sourceforge.ganttproject.GPLogger
+import net.sourceforge.ganttproject.task.PartTimeText
+import net.sourceforge.ganttproject.task.dependency.TaskDependencyException
+import javafx.scene.layout.Priority
+import javafx.scene.layout.VBox
 import javafx.beans.property.SimpleIntegerProperty
 import javafx.beans.property.SimpleObjectProperty
 import javafx.beans.property.SimpleStringProperty
@@ -29,12 +39,10 @@ import javafx.geometry.Insets
 import javafx.geometry.Pos
 import javafx.scene.control.*
 import javafx.scene.control.cell.ChoiceBoxTableCell
-import javafx.scene.control.cell.TextFieldTableCell
 import javafx.scene.layout.HBox
 import javafx.scene.layout.Region
 import javafx.util.Callback
 import javafx.util.StringConverter
-import javafx.util.converter.DefaultStringConverter
 import net.sourceforge.ganttproject.gui.AbstractTableAndActionsComponentFx
 import net.sourceforge.ganttproject.gui.TableActionsModel
 import net.sourceforge.ganttproject.gui.TableView2TableActionsModel
@@ -50,16 +58,27 @@ import org.controlsfx.control.tableview2.TableView2
 
 /**
  * This class represents a JavaFX panel for managing task dependencies.
+ *
+ * GanttProject Ubiqam edition: the links are edited as drafts and applied only when OK is pressed (Cancel leaves
+ * them as they were); a lag which is not a whole number, a predecessor listed twice or one which would make a loop
+ * are shown under the table, and OK keeps the dialog open.
  */
 class TaskDependenciesPanelFx(private val task: Task) {
+  private val originals = task.dependenciesAsDependant.toArray().toList()
+  private val drafts = originals.map {
+    LinkDraft(it, it.dependee, it.constraint, it.difference.toString(), it.hardness)
+  }.toMutableList()
   private val tableItems: ObservableList<DependencyRow> = FXCollections.observableArrayList()
   private val tableView = TableView2<DependencyRow>()
-  private val model = object : TableView2TableActionsModel<DependencyRow>(tableView) {
-    private val innerModel = DependencyTableModel(task)
+  private val errorCaption = errorCaption()
 
+  /** What is wrong with the links, one message per problem; empty if nothing. */
+  val errors: ObservableList<String> = FXCollections.observableArrayList()
+
+  private val model = object : TableView2TableActionsModel<DependencyRow>(tableView) {
     override fun delete(indices: IntArray) {
-      innerModel.delete(indices)
-      refreshTable()
+      indices.filter { it < drafts.size }.map { drafts[it] }.let { drafts.removeAll(it) }
+      onChanged()
     }
 
     override fun onAdd() {
@@ -72,21 +91,10 @@ class TaskDependenciesPanelFx(private val task: Task) {
     override fun refreshTable() {
       val currentSelection = selectedRow
       tableItems.clear()
+      drafts.forEach { tableItems.add(DependencyRow(it)) }
       // The last row is for adding new dependencies
-      val dependencies = innerModel.dependencies
-      dependencies.forEach { dep ->
-        tableItems.add(DependencyRow(dep))
-      }
       tableItems.add(DependencyRow(null))
       selectedRow = currentSelection
-    }
-
-    fun commit() {
-      innerModel.commit()
-    }
-
-    fun setValueAt(value: Any?, row: Int, col: Int) {
-      innerModel.setValueAt(value, row, col)
     }
   }
 
@@ -107,6 +115,15 @@ class TaskDependenciesPanelFx(private val task: Task) {
     get() = selectedIndices.firstOrNull() ?: -1
   private var selectRow: (Int) -> Unit = {}
 
+  /** Called when a link is added, removed or changed. */
+  var onLinksChanged: () -> Unit = {}
+
+  private fun onChanged() {
+    validate()
+    afterThisEvent { model.refreshTable() }
+    onLinksChanged()
+  }
+
   private fun getFxNode(): Region  {
     tableView.apply {
       isEditable = true
@@ -117,7 +134,7 @@ class TaskDependenciesPanelFx(private val task: Task) {
 
       // This column shows the predecessor task ID
       val idCol = TableColumn2<DependencyRow, Number>(i18n.formatText("id")).apply {
-        setCellValueFactory { SimpleIntegerProperty(it.value.dependency?.dependee?.taskID ?: 0) }
+        setCellValueFactory { SimpleIntegerProperty(it.value.draft?.predecessor?.taskID ?: 0) }
         prefWidth = 50.0
         isEditable = false
       }
@@ -125,20 +142,18 @@ class TaskDependenciesPanelFx(private val task: Task) {
       // This column displays the predecessor task name. It is editable. When editing, it uses a dropdown editor
       // with the element consisting of task ID and name.
       val nameCol = TableColumn2<DependencyRow, DependencyTableModel.TaskComboItem>(i18n.formatText("taskname")).apply {
-        setCellValueFactory { SimpleObjectProperty(it.value.taskItem) }
+        setCellValueFactory { SimpleObjectProperty(it.value.draft?.predecessor?.let { DependencyTableModel.TaskComboItem(it) }) }
         setCellFactory { TaskComboTableCell(task) }
         setOnEditCommit { event ->
-          val row = event.rowValue
-          val newItem = event.newValue
-          if (row.dependency == null) {
-            if (newItem != null) {
-              model.setValueAt(newItem, tableItems.size - 1, 1)
-              model.refreshTable()
-            }
+          val newTask = event.newValue?.myTask ?: return@setOnEditCommit
+          val draft = event.rowValue?.draft
+          if (draft == null) {
+            drafts.add(LinkDraft(null, newTask, FinishStartConstraintImpl(), "0",
+              TaskDependency.Hardness.parse(task.manager.dependencyHardnessOption.value)))
           } else {
-            model.setValueAt(newItem, event.tablePosition.row, 1)
-            model.refreshTable()
+            draft.predecessor = newTask
           }
+          onChanged()
         }
         isEditable = true
         prefWidth = 250.0
@@ -152,30 +167,34 @@ class TaskDependenciesPanelFx(private val task: Task) {
       }
       // This column shows a dependency constraint. It is editable, with a dropdown editor for constraint selection.
       val typeCol = TableColumn2<DependencyRow, TaskDependencyConstraint>(i18n.formatText("type")).apply {
-        setCellValueFactory { SimpleObjectProperty(it.value.dependency?.constraint) }
+        setCellValueFactory { SimpleObjectProperty(it.value.draft?.constraint) }
         cellFactory = ChoiceBoxTableCell.forTableColumn(
           typeStringConverter,
           FXCollections.observableArrayList(constraints)
         )
         setOnEditCommit { event ->
-          model.setValueAt(event.newValue, event.tablePosition.row, 2)
-          model.refreshTable()
+          val draft = event.rowValue?.draft ?: return@setOnEditCommit
+          event.newValue?.let { draft.constraint = it }
+          onChanged()
         }
         isEditable = true
         prefWidth = 150.0
       }
 
-      // This column shows a dependency lag. It is editable, with a text field editor for lag value input.
+      // This column shows a dependency lag. The text is kept when the user leaves the cell, and checked.
       val lagCol = TableColumn2<DependencyRow, String>(i18n.formatText("delay")).apply {
-        setCellValueFactory { SimpleStringProperty(it.value.dependency?.difference?.toString() ?: "") }
-        // Simple text edit for lag
-        setCellFactory { TextFieldTableCell(DefaultStringConverter()) }
-        setOnEditCommit { event ->
-          try {
-            model.setValueAt(event.newValue, event.tablePosition.row, 3)
-          } catch (e: NumberFormatException) {
-          }
-          model.refreshTable()
+        setCellValueFactory { SimpleStringProperty(it.value.draft?.lagText ?: "") }
+        setCellFactory {
+          DraftTextCell<DependencyRow>(
+            save = { row, text ->
+              row.draft?.takeIf { it in drafts }?.let {
+                it.lagText = text
+                onChanged()
+              }
+            },
+            isInvalid = { row -> row.draft?.let { it.lag == null } ?: false },
+            canEdit = { row -> row.draft != null }
+          )
         }
         isEditable = true
         prefWidth = 80.0
@@ -183,14 +202,15 @@ class TaskDependenciesPanelFx(private val task: Task) {
 
       // This column shows a dependency hardness. It is editable, with a dropdown editor for hardness selection.
       val hardnessCol = TableColumn2<DependencyRow, TaskDependency.Hardness>(i18n.formatText("hardness")).apply {
-        setCellValueFactory { SimpleObjectProperty(it.value.dependency?.hardness) }
+        setCellValueFactory { SimpleObjectProperty(it.value.draft?.hardness) }
         cellFactory = ChoiceBoxTableCell.forTableColumn(
           TaskDependency.Hardness.RUBBER,
           TaskDependency.Hardness.STRONG
         )
         setOnEditCommit { event ->
-          model.setValueAt(event.newValue, event.tablePosition.row, 4)
-          model.refreshTable()
+          val draft = event.rowValue?.draft ?: return@setOnEditCommit
+          event.newValue?.let { draft.hardness = it }
+          onChanged()
         }
         isEditable = true
         prefWidth = 100.0
@@ -198,7 +218,9 @@ class TaskDependenciesPanelFx(private val task: Task) {
 
       columns.addAll(idCol, nameCol, typeCol, lagCol, hardnessCol)
     }
-    return tableAndActions.fxComponent.also {
+    val table = tableAndActions.fxComponent
+    VBox.setVgrow(table, Priority.ALWAYS)
+    return VBox(table, errorCaption).also {
       it.stylesheets.addAll(
         "/biz/ganttproject/task/TaskPropertiesDialog.css",
         "/biz/ganttproject/app/tables.css",
@@ -208,8 +230,73 @@ class TaskDependenciesPanelFx(private val task: Task) {
     }
   }
 
+  /** Checks the links; the problems are shown under the table and listed in [errors]. True if there are none. */
+  fun validate(): Boolean {
+    val messages = mutableListOf<String>()
+    drafts.forEach { draft ->
+      if (draft.lag == null) {
+        messages.add(PartTimeText.text("links.lag.invalid", "{0}: the lag must be a whole number of days",
+          draft.predecessor.name))
+      }
+    }
+    drafts.groupBy { it.predecessor }.filter { it.value.size > 1 }.keys.forEach {
+      messages.add(PartTimeText.text("links.twice", "{0} is listed twice", it.name))
+    }
+    val collection = task.manager.dependencyCollection
+    drafts.filter { draft -> originals.none { it.dependee == draft.predecessor } }.forEach { draft ->
+      if (!collection.canCreateDependency(task, draft.predecessor)) {
+        messages.add(PartTimeText.text("links.loop", "{0} can''t come before this task: it comes after it already",
+          draft.predecessor.name))
+      }
+    }
+    if (messages != errors) {
+      errors.setAll(messages)
+    }
+    errorCaption.showError(messages.joinToString("\n").ifEmpty { null })
+    return messages.isEmpty()
+  }
+
+  /** The links as they will be once OK is pressed. A lag which is not valid counts as 0. */
+  fun pendingLinks(): List<PendingLink> = drafts.map {
+    PendingLink(it.predecessor, it.constraint.type, it.lag ?: 0, it.hardness)
+  }
+
+  /** True if the links were changed in this tab. */
+  fun isChanged(): Boolean = drafts.size != originals.size || drafts.any { draft ->
+    val original = draft.original
+    original == null || original.dependee != draft.predecessor || original.constraint.type != draft.constraint.type ||
+      original.difference != draft.lag || original.hardness != draft.hardness
+  }
+
+  /** Applies the links. Called on OK, once the task itself is saved. */
   fun commit() {
-    model.commit()
+    if (!isChanged()) return
+    val collection = task.manager.dependencyCollection
+    val kept = drafts.mapNotNull { draft -> draft.original?.takeIf { it.dependee == draft.predecessor } }.toSet()
+    originals.filter { it !in kept }.forEach { it.delete() }
+    // New links are added together, each with its lag already set: a link added with no lag would move the task
+    // before its lag is set.
+    val mutator = collection.createMutator()
+    drafts.forEach { draft ->
+      val lag = draft.lag ?: 0
+      val original = draft.original?.takeIf { it in kept }
+      try {
+        if (original != null) {
+          if (original.hardness != draft.hardness) original.hardness = draft.hardness
+          if (original.difference != lag) original.difference = lag
+          if (original.constraint.type != draft.constraint.type) {
+            original.constraint = TaskDependencyConstraint.Util.copyConstraint(draft.constraint)
+          }
+        } else {
+          val dependency = mutator.createDependency(task, draft.predecessor,
+            TaskDependencyConstraint.Util.copyConstraint(draft.constraint), draft.hardness)
+          if (lag != 0) dependency.difference = lag
+        }
+      } catch (e: TaskDependencyException) {
+        GPLogger.log(e)
+      }
+    }
+    mutator.commit()
   }
 
   fun requestFocus() {
@@ -226,13 +313,19 @@ private val i18n = RootLocalizer
 
 // --------------------------------------------------------------------------------------------------------------------
 
-/**
- * This is a table model object,
- */
-private class DependencyRow(val dependency: TaskDependency?) {
-  val taskItem: DependencyTableModel.TaskComboItem? =
-    dependency?.dependee?.let { DependencyTableModel.TaskComboItem(it) }
+/** A link as it will be once OK is pressed. [original] is the link it was made from, if any. */
+private class LinkDraft(
+  val original: TaskDependency?,
+  var predecessor: Task,
+  var constraint: TaskDependencyConstraint,
+  var lagText: String,
+  var hardness: TaskDependency.Hardness
+) {
+  val lag: Int? get() = lagText.trim().toIntOrNull()
 }
+
+/** A row of the table. The last row, for adding a link, has no draft. */
+private class DependencyRow(val draft: LinkDraft?)
 
 /**
  * This class represents a table cell for displaying and editing task dependencies in a combo box.

@@ -1,7 +1,8 @@
 /*
 GanttProject is an opensource project management tool.
 Copyright (C) 2003-2011 GanttProject Team
-Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (availability).
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (availability); values checked
+on OK, the dialog stays open if one is wrong.
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -22,6 +23,9 @@ package net.sourceforge.ganttproject.gui;
 import biz.ganttproject.core.calendar.GanttDaysOff;
 import biz.ganttproject.customproperty.CustomPropertyManager;
 import com.google.common.collect.Lists;
+import javafx.beans.InvalidationListener;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.scene.control.Tab;
 import kotlin.Unit;
 import net.sourceforge.ganttproject.action.CancelAction;
@@ -69,8 +73,11 @@ public class GanttDialogPerson {
     myUIFacade = uiFacade;
     this.person = person;
     mainPropertiesPanel = new MainPropertiesPanel(person, PartTimeScheduler.of(taskManager));
+    // The availability is typed on the General tab.
+    var availabilityColumn = mainPropertiesPanel.availabilityColumn();
     customColumnsPanel = new CustomColumnsPanel(customPropertyManager, projectDatabase, CustomColumnsPanel.Type.RESOURCE,
-      myUIFacade.getUndoManager(), person, myUIFacade.getResourceColumnList());
+      myUIFacade.getUndoManager(), person, myUIFacade.getResourceColumnList(),
+      def -> availabilityColumn != null && availabilityColumn.equals(def));
     this.onHide = onHide;
   }
 
@@ -97,10 +104,23 @@ public class GanttDialogPerson {
       };
 
       var actions = Lists.newArrayList(okAction, cancelAction);
+      // What is wrong in the dialog, from all the tabs; the first one is shown next to the buttons.
+      ObservableList<String> errors = FXCollections.observableArrayList();
+      Runnable updateErrors = () -> {
+        List<String> all = new ArrayList<>(mainPropertiesPanel.getValidationErrors());
+        all.addAll(customColumnsPanel.getErrors());
+        all.addAll(myAssignmentsPanel.getErrors());
+        if (!all.equals(errors)) {
+          errors.setAll(all);
+        }
+      };
+      mainPropertiesPanel.getValidationErrors().addListener((InvalidationListener) o -> updateErrors.run());
+      customColumnsPanel.getErrors().addListener((InvalidationListener) o -> updateErrors.run());
+      myAssignmentsPanel.getErrors().addListener((InvalidationListener) o -> updateErrors.run());
       PropertiesDialogKt.propertiesDialog(
         language.getCorrectedLabel("human"),
         "resourceProperties", actions,
-        mainPropertiesPanel.getValidationErrors(),
+        errors,
         Lists.newArrayList(
           new PropertiesDialogTabProvider(
             tabPane -> {
@@ -138,6 +158,14 @@ public class GanttDialogPerson {
         ),
         dialogController -> {
           return Unit.INSTANCE;
+        },
+        // Checked when OK is pressed: the tab to show if something is wrong, or null.
+        () -> {
+          boolean mainOk = mainPropertiesPanel.validate();
+          boolean columnsOk = customColumnsPanel.validate();
+          boolean assignmentsOk = myAssignmentsPanel.validate();
+          updateErrors.run();
+          return !mainOk ? Integer.valueOf(0) : !columnsOk ? Integer.valueOf(2) : !assignmentsOk ? Integer.valueOf(3) : null;
         }
       );
     }

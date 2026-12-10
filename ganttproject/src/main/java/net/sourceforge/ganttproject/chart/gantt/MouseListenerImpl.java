@@ -1,6 +1,7 @@
 /*
 GanttProject is an opensource project management tool.
 Copyright (C) 2011 GanttProject Team
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): Ctrl or Cmd + drag moves a task wherever it is grabbed.
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -104,6 +105,13 @@ class MouseListenerImpl extends MouseListenerBase {
 
     // Now examine what exactly is under the pointer
     ChartItem itemUnderPoint = myChartImplementation.getChartItemUnderMousePoint(e.getX(), e.getY());
+    // The task is moved wherever it is grabbed, even on its edges or on its progress handle.
+    if (text.equals(GPAction.getKeyStrokeText("mouse.drag.task"))
+        && (itemUnderPoint instanceof TaskRegularAreaChartItem || itemUnderPoint instanceof TaskBoundaryChartItem
+            || itemUnderPoint instanceof TaskProgressChartItem)) {
+      startDragTasks(e, taskUnderPointer);
+      return;
+    }
     if (itemUnderPoint instanceof TaskRegularAreaChartItem) {
       // If it is a plain task area then either drag the task or create a
       // dependency,

@@ -1,5 +1,7 @@
 /*
 Copyright 2022 BarD Software s.r.o
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): numbers typed as text, a caption under a field in error,
+fields which can't be changed are greyed from the start.
 
 This file is part of GanttProject, an open-source project management tool.
 
@@ -25,6 +27,7 @@ import com.github.michaelbull.result.onFailure
 import javafx.beans.property.BooleanProperty
 import javafx.beans.property.SimpleBooleanProperty
 import javafx.collections.FXCollections
+import javafx.collections.MapChangeListener
 import javafx.collections.ObservableMap
 import javafx.event.EventHandler
 import javafx.geometry.HPos
@@ -186,6 +189,10 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
 
   private fun createOptionItem(property: ObservableProperty<*>, editor: Node, displayOptions: PropertyDisplayOptions<*>? = null): OptionRowBuilder {
     property.isWritable.addWatcher { evt -> editor.isDisable = !evt.newValue }
+    // A field which can't be changed is greyed from the start, not only after its state changes.
+    if (!property.isWritable.value) {
+      editor.isDisable = true
+    }
     if (onRequestFocus == null) {
       onRequestFocus = { editor.requestFocus() }
     }
@@ -346,6 +353,8 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
       }
 
       picker.valueProperty().subscribe { oldValue, newValue ->
+        // A text which is not a date leaves the value as it was: the field shows what is wrong with the text.
+        if (newValue == null && option.value != null) return@subscribe
         try {
           option.set(newValue, picker)
         } catch (ex: ValidationException) {
@@ -357,19 +366,34 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
     }
   }
 
+  /**
+   * A whole number is typed as text, like any other value: it is taken as it is typed, and a number which is not
+   * valid is shown in red with a caption that says why, rather than being changed silently.
+   */
   private fun createIntOptionEditor(option: ObservableInt, displayOptions: IntDisplayOptions = IntDisplayOptions()): Node {
-    return Spinner<Int>().also { spinner ->
-      spinner.isEditable = true
-      val valueFactory = SpinnerValueFactory.IntegerSpinnerValueFactory(displayOptions.minValue, displayOptions.maxValue, option.value)
-      spinner.valueFactory = valueFactory
-      spinner.valueProperty().subscribe { oldValue, newValue ->
-        option.set(newValue, spinner)
+    val min = displayOptions.minValue
+    val max = displayOptions.maxValue
+    val validator = ValueValidator { text ->
+      val value = text.trim().toIntOrNull() ?: throw ValidationException(
+        localizer.formatTextOrNull("validation.wholeNumber") ?: "Must be a whole number")
+      if (value < min || value > max) {
+        throw ValidationException(
+          if (max == Int.MAX_VALUE) localizer.formatTextOrNull("validation.atLeast", min) ?: "Must be at least $min"
+          else localizer.formatTextOrNull("validation.range", min, max) ?: "Must be from $min to $max")
       }
+      value
+    }
+    return TextField().also { textField ->
+      textField.prefColumnCount = 6
+      val validatedText = textField.textProperty().validated(validator)
+      setupValidation(option, textField, validatedText)
       option.addWatcher {
-        if (it.trigger != spinner) {
-          valueFactory.value = it.newValue
+        if (it.trigger != textField) {
+          textField.text = it.newValue.toString()
         }
       }
+      setupDisabled(option, textField.disableProperty())
+      textField.text = option.value.toString()
     }
   }
 
@@ -517,14 +541,25 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
               it.styleClass.add("btn-help-url")
             })
           }
+          // What is wrong with the value is said under the field, like in a web form.
+          val caption = errorCaption()
+          val marked = (editor as? DatePicker)?.editor ?: editor
+          val showError = {
+            val message = validationErrors[option]
+            caption.showError(message)
+            if (message == null) marked.markValid() else marked.markInvalid()
+          }
+          validationErrors.addListener(MapChangeListener { change -> if (change.key == option) showError() })
+          showError()
+          val box = VBox(hbox, caption)
           when (options?.labelPosition ?: LabelPosition.LEFT) {
             LabelPosition.LEFT -> {
-              grid.add(hbox, 1, idx)
-              GridPane.setHgrow(hbox, Priority.SOMETIMES)
+              grid.add(box, 1, idx)
+              GridPane.setHgrow(box, Priority.SOMETIMES)
             }
             LabelPosition.ABOVE -> {
-              grid.add(hbox, 0, resultRow, grid.columnCount, 1)
-              GridPane.setHgrow(hbox, Priority.ALWAYS)
+              grid.add(box, 0, resultRow, grid.columnCount, 1)
+              GridPane.setHgrow(box, Priority.ALWAYS)
             }
           }
         }

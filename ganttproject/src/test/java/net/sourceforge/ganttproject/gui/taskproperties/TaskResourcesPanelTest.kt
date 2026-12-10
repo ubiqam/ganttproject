@@ -1,5 +1,6 @@
 /*
 Copyright 2026 Dmitry Barashev, BarD Software s.r.o
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): the assignments are applied on OK only.
 
 This file is part of GanttProject, an open-source project management tool.
 
@@ -46,7 +47,9 @@ class TaskResourcesPanelTest {
       assertFalse(fixture.assignment.isCoordinator, "precondition: nobody is the coordinator yet")
 
       fixture.coordinatorCellValue().value = true
+      assertFalse(fixture.assignment.isCoordinator, "the tick reached the assignment before OK")
 
+      fixture.ok()
       assertTrue(fixture.assignment.isCoordinator, "the tick did not reach the assignment")
     }
   }
@@ -58,7 +61,9 @@ class TaskResourcesPanelTest {
       fixture.assignment.isCoordinator = true
 
       fixture.coordinatorCellValue().value = false
+      assertTrue(fixture.assignment.isCoordinator, "the removed tick reached the assignment before OK")
 
+      fixture.ok()
       assertFalse(fixture.assignment.isCoordinator, "the removed tick did not reach the assignment")
     }
   }
@@ -73,6 +78,7 @@ class TaskResourcesPanelTest {
       val fixture = Fixture()
 
       fixture.coordinatorCellValue(row = 1).value = true
+      fixture.ok()
 
       assertFalse(fixture.assignment.isCoordinator, "the empty row must not touch another row")
     }
@@ -100,6 +106,9 @@ private class Fixture {
     // Builds the columns and fills the table.
     panel.fxComponent
   }
+
+  /** What OK does with the assignments. */
+  fun ok() = panel.commitAssignments()
 
   /**
    * The property which the check box of the coordinator column is bound to, for the given row.
