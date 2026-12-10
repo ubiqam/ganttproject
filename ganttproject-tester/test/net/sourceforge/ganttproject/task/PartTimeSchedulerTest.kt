@@ -612,6 +612,83 @@ class PartTimeSchedulerTest {
     assertEquals(6.0, s.work(t))
   }
 
+  /** A day off of [p] on the [n]-th day of [t] (0 = its first day). */
+  private fun dayOff(p: HumanResource, t: Task, n: Int) {
+    val from = t.start.clone().also { it.add(java.util.Calendar.DATE, n) }
+    val until = t.start.clone().also { it.add(java.util.Calendar.DATE, n + 1) }
+    p.addDaysOff(GanttDaysOff(from, until))
+  }
+
+  @Test
+  fun `a stock file whose person is off during a task is upgraded and keeps its dates`() {
+    val (tm, rm, s) = newProject()
+    val p = rm.newResourceBuilder().withName("x").withID(1).build()
+    val t = tm.plainTask(5)
+    t.assignmentCollection.addAssignment(p).load = 100f
+    dayOff(p, t, 1)
+    assertEquals(1, open(s))
+    assertEquals(5, t.duration.length)
+    assertEquals(4.0, s.work(t))  // the work done in the 5 days
+    // from now on the rule applies, with the day off
+    t.customValues.setValue(s.workDef()!!, 5.0)
+    assertEquals(6, t.duration.length)
+  }
+
+  @Test
+  fun `a stock file whose task ends on days off of its person ends on the last day of work`() {
+    // Like a weekend, days when nobody works on the task can't be its last days.
+    val (tm, rm, s) = newProject()
+    val p = rm.newResourceBuilder().withName("x").withID(1).build()
+    val t = tm.plainTask(5)
+    t.assignmentCollection.addAssignment(p).load = 100f
+    dayOff(p, t, 3)
+    dayOff(p, t, 4)
+    open(s)
+    assertEquals(3, t.duration.length)
+    assertEquals(3.0, s.work(t))
+    s.createProjectEventListener().projectClosed()
+    assertEquals(0, open(s))  // and so it stays
+    assertEquals(3, t.duration.length)
+    assertEquals(3.0, s.work(t))
+  }
+
+  @Test
+  fun `a duration changed in the official app to end on a day off ends on the last day of work when opened`() {
+    val (tm, rm, s) = newProject()
+    val p = rm.newResourceBuilder().withName("x").withID(1).build()
+    val t = tm.plainTask(4)
+    t.assignmentCollection.addAssignment(p).load = 100f
+    assertEquals(1, open(s))
+    s.createProjectEventListener().projectClosed()
+    dayOff(p, t, 5)
+    t.createMutator().also {
+      it.setDuration(tm.createLength(6L))
+      it.commit()
+    }
+    assertEquals(1, open(s))
+    assertEquals(5, t.duration.length)
+    assertEquals(5.0, s.work(t))
+  }
+
+  @Test
+  fun `a duration changed in the official app over a day off is kept when the project is opened`() {
+    val (tm, rm, s) = newProject()
+    val p = rm.newResourceBuilder().withName("x").withID(1).build()
+    val t = tm.plainTask(4)
+    t.assignmentCollection.addAssignment(p).load = 100f
+    assertEquals(1, open(s))
+    assertEquals(4.0, s.work(t))
+    s.createProjectEventListener().projectClosed()
+    dayOff(p, t, 1)  // as if edited in the official app: a day off, and a longer task
+    t.createMutator().also {
+      it.setDuration(tm.createLength(6L))
+      it.commit()
+    }
+    assertEquals(1, open(s))
+    assertEquals(6, t.duration.length)
+    assertEquals(5.0, s.work(t))
+  }
+
   @Test
   fun `typed availability is checked`() {
     val def = scheduler.availabilityDef()

@@ -6,6 +6,91 @@ Modifications Copyright (C) 2026 Ubiqam, under the same license as GanttProject 
 
 Base: official GanttProject 3.4.3400 (tag `ganttproject-3.4.3400`, commit 1ab8fd8e).
 
+## 2026-12 — GanttProject Ubiqam 3.4.3400.7
+
+Fixed:
+- A task lost duration when a predecessor was added in its properties: the link moved the task before its own
+  changes were applied, keeping its end. Links and people are now applied after the task itself.
+- A task with progress couldn't be changed. Progress now makes no difference.
+- Typed values were applied inconsistently. In the task and person properties, a value is kept when its field is
+  left (Tab or a click elsewhere); Enter keeps it and presses OK; Esc, Cancel and closing the window discard every
+  change; nothing changes until OK.
+- OK could change typed values: delayed updates of the dates in the task window used values from earlier
+  keystrokes, and an end date set by the window recalculated the start ("05/01/2" while a year was typed also
+  reached the task and stopped the End date from following the start). On OK, the start is now checked against
+  the links and the earliest start; a value that can't be used keeps the window open, with what is wrong shown
+  under the field.
+- Duration and End date could be typed or dragged, although they follow from the work. They are now calculated
+  only: greyed in the task window, read-only in the table, and the ends of a bar can't be dragged.
+- A person's days off didn't change the schedule. They now count like weekends and holidays, in the duration of
+  the tasks and on the Resources Chart. A days-off entry of an older file with the same start and end date is one
+  day off. A file opened for the first time keeps its dates: the work counts the days off. A task can't end on
+  days off of all its people, so such a task ends on its last day of work.
+- The Resources Chart could show task lengths from before a recalculation.
+- An imported calendar event without an end date took no day.
+- The Availability % field showed "availability.label" as its label.
+
+Added:
+- A holiday calendar for Israel, 2025–2035: the official rest days are holidays; eves, Chol HaMoed and memorial
+  days are listed as working days. Computed and checked date by date against hebcal.com.
+- `ganttproject/src/main/resources/resources/calendar/ubiqam_il.calendar`: the calendar.
+- `ganttproject/src/main/java/biz/ganttproject/app/DialogEdits.kt`: how dialog fields and table cells keep what is
+  typed, and the captions under the fields.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/gui/taskproperties/StartCheck.kt`: the start the
+  scheduler will give a task with the links being edited.
+- Tests: `ganttproject-tester/test/net/sourceforge/ganttproject/gui/taskproperties/StartCheckTest.kt`,
+  `ganttproject-tester/test/net/sourceforge/ganttproject/resource/LoadDistributionDaysOffTest.kt`,
+  `ganttproject/src/test/java/net/sourceforge/ganttproject/parser/ResourceLoaderDaysOffTest.kt`.
+
+Modified:
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/task/PartTimeScheduler.kt`: the duration counts the days
+  off of the task's people, day by day; progress makes no difference; the work of a kept duration counts the days
+  off; a dialog's OK and its recalculation are one undoable edit.
+- `ganttproject/src/main/java/biz/ganttproject/app/Dialog.kt`: OK keeps what is typed, checks it, and keeps the
+  dialog open if something is wrong; Enter presses OK; Esc and the close button cancel; the buttons keep their
+  width.
+- `ganttproject/src/main/java/biz/ganttproject/app/PropertySheet.kt`: whole numbers are typed as text and checked; a
+  caption under each field says what is wrong; a date still being typed is not taken; a field which can't be
+  changed is greyed from the start; a whole-number field shows its label.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/gui/PropertiesDialog.kt`: OK runs the check and shows
+  the tab with the problem; the message next to the buttons says how many more there are.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/gui/GanttDialogProperties.kt`,
+  `ganttproject/src/main/java/net/sourceforge/ganttproject/gui/taskproperties/TaskProperties.kt`: the task
+  window checks all tabs on OK, and applies the task, then its people and links.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/gui/taskproperties/MainPropertiesPanel.kt`: duration and
+  end date calculated only; the duration follows the work, the start and the people being edited; the start is
+  checked on OK; date updates that fail don't stop the next ones.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/gui/taskproperties/TaskDatesController.kt`: an end date
+  set by the controller doesn't move the start; delayed updates use the current values.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/gui/taskproperties/TaskDependenciesPanelFx.kt`,
+  `TaskResourcesPanel.kt`, `CustomColumnsPanel.kt`: changes are kept as drafts, checked, and applied on OK; the
+  Work model columns are not shown in Custom Columns.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/gui/GanttDialogPerson.java`,
+  `ganttproject/src/main/java/net/sourceforge/ganttproject/gui/resourceproperties/MainPropertiesPanel.kt`,
+  `ResourceAssignmentsPanelFx.kt`: the person window checks its values on OK and applies the assignments then.
+- `biz.ganttproject.core/src/main/java/biz/ganttproject/core/model/task/TaskDefaultColumn.java`: End date and
+  Duration can't be edited in the task table.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/chart/ChartModelImpl.java`: no draggable ends on the bars
+  of tasks whose length is calculated.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/chart/gantt/MouseListenerImpl.java`: Cmd/Ctrl+drag moves
+  a task from anywhere on its bar.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/resource/LoadDistribution.java`: no load on a person's
+  days off.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/chart/ResourceLoadRenderer.java`: the loads are
+  calculated afresh for each drawing.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/parser/ResourceLoader.kt`: a days-off entry with the same
+  start and end date is one day off.
+- `ganttproject/src/main/java/net/sourceforge/ganttproject/calendar/HolidayCalendar.kt`, `ganttproject/plugin.xml`:
+  the calendars of this edition, which replace the upstream calendar of the same country.
+- `biz.ganttproject.impex.ical/src/main/java/biz/ganttproject/impex/ical/IcsImport.java`: an event without an end
+  date takes its duration, or one day.
+- Tests: `ganttproject-tester/test/net/sourceforge/ganttproject/task/PartTimeSchedulerTest.kt`,
+  `ganttproject/src/test/java/net/sourceforge/ganttproject/gui/taskproperties/TaskResourcesPanelTest.kt`,
+  `ganttproject/src/test/java/net/sourceforge/ganttproject/gui/taskproperties/TaskDatesControllerTest.kt`,
+  `biz.ganttproject.impex.ical/src/test/kotlin/biz/ganttproject/impex/ical/IcsFileImporterTest.kt`.
+- `README.md`, `TESTING.md`: the new behaviour, and how it is tested.
+- `ganttproject-builder/VERSION`: 3.4.3400.7.
+
 ## 2026-12 — GanttProject Ubiqam 3.4.3400.6
 
 Fixed:

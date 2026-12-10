@@ -149,10 +149,7 @@ class PartTimeScheduler @JvmOverloads constructor(
   /** Like [durationFor], for people and their loads in percent: the people being edited in the task dialog. */
   fun durationForLoads(start: Date, work: Double, loads: Collection<Pair<HumanResource, Double?>>): Int {
     val rate = rateForLoads(loads)
-    val people = loads.map { (resource, load) ->
-      Person(PartTimeRule.validPercent(availability(resource)) * PartTimeRule.validPercent(load) / 100.0,
-        resource.daysOff.map { it.start.time to it.finish.time })
-    }
+    val people = people(loads)
     if (people.all { it.daysOff.isEmpty() }) return PartTimeRule.durationFor(work, rate)
     val days = WorkingDays(start)
     return PartTimeRule.durationFor(work, rate) pace@{ day ->
@@ -162,6 +159,31 @@ class PartTimeScheduler @JvmOverloads constructor(
   }
 
   fun durationFor(task: Task, work: Double): Int = durationFor(task.start.time, work, assignmentsOf(task))
+
+  /**
+   * Days of work which the people of [assignments] do in the first [duration] working days from [start], each day
+   * counting the people who are not off: the inverse of [durationFor], for a duration taken as it is (a file
+   * opened for the first time, or a duration changed in the official app). Without days off, duration × pace.
+   */
+  fun workForDays(start: Date, duration: Int, assignments: Collection<ResourceAssignment>): Double {
+    val loads = loadsOf(assignments)
+    val rate = rateForLoads(loads)
+    val people = people(loads)
+    if (people.all { it.daysOff.isEmpty() }) return PartTimeRule.workFor(duration, rate)
+    val days = WorkingDays(start)
+    var work = 0.0
+    for (n in 0 until duration) {
+      val date = days[n] ?: break
+      work += people.sumOf { if (it.isOff(date)) 0.0 else it.pace }
+    }
+    // A task whose people are off all along: no days off counted, rather than no work at all.
+    return if (work > 0) work / 100.0 else PartTimeRule.workFor(duration, rate)
+  }
+
+  private fun people(loads: Collection<Pair<HumanResource, Double?>>) = loads.map { (resource, load) ->
+    Person(PartTimeRule.validPercent(availability(resource)) * PartTimeRule.validPercent(load) / 100.0,
+      resource.daysOff.map { it.start.time to it.finish.time })
+  }
 
   private fun loadsOf(assignments: Collection<ResourceAssignment>) = assignments.map { it.resource to loadOf(it) }
 
@@ -269,9 +291,11 @@ class PartTimeScheduler @JvmOverloads constructor(
       taskManager.tasks.forEach { task ->
         try {
           if (isControlled(task)) {
-            val rate = rateFor(assignments[task] ?: emptyList())
+            val people = assignments[task] ?: emptyList()
+            val rate = rateFor(people)
             val duration = task.duration.length
-            writeValues(task, PartTimeRule.workFor(duration, rate), PartTimeRule.formatState(duration, rate))
+            // The durations are kept: the work is what the people do in them, their days off not counted.
+            writeValues(task, workForDays(task.start.time, duration, people), PartTimeRule.formatState(duration, rate))
           } else if (work(task) != null || state(task) != null) {
             writeValues(task, null, null)  // summary tasks and milestones don't keep these values
           }
@@ -383,7 +407,11 @@ class PartTimeScheduler @JvmOverloads constructor(
       work = oldWork,
       state = oldState,
       rate = rateFor(assignments),
-      acceptDuration = isReconcilingOpen
+      acceptDuration = isReconcilingOpen,
+      workForDuration = { duration, lastRate, rate ->
+        // The work done in the duration, by the people of the task, as they were when it was changed.
+        workForDays(start, duration, assignments) * lastRate / rate
+      }
     ) { work -> durationFor(start, work, assignments) }
     val durationChanged = result.duration != oldDuration
     // Compared as numbers: a file written by parttime.py may spell the same value differently.
@@ -727,10 +755,12 @@ object PartTimeRule {
 
   /**
    * Applies the rule to one task. [acceptDuration] is true only while a project that was just opened is brought
-   * up to date; [durationForWork] counts the days off of the task's people, by default there are none.
+   * up to date; [workForDuration] and [durationForWork] count the days off of the task's people, by default there
+   * are none.
    */
   @JvmOverloads
   fun apply(duration: Int, work: Double?, state: String?, rate: Double, acceptDuration: Boolean = false,
+            workForDuration: (Int, Double, Double) -> Double = { d, lastPace, _ -> workFor(d, lastPace) },
             durationForWork: (Double) -> Int = { durationFor(it, rate) }): Result {
     val pace = validRate(rate) ?: 100.0
     val last = parseState(state)
@@ -738,7 +768,9 @@ object PartTimeRule {
 
     var base = work?.takeIf { it > 0 && it.isFinite() }
     if (base == null || (acceptDuration && last != null && duration != last.first)) {
-      base = workFor(duration, lastPace)
+      // [workForDuration] (duration, pace when it was set, pace now): the work done in the duration; it counts the
+      // days off of the task's people, by default there are none.
+      base = workForDuration(duration, lastPace, pace)
     }
     val newDuration = durationForWork(base)
     return Result(newDuration, base, formatState(newDuration, pace))
