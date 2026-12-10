@@ -20,6 +20,7 @@ package net.sourceforge.ganttproject.task
 
 import biz.ganttproject.app.Barrier
 import biz.ganttproject.app.BarrierEntrance
+import biz.ganttproject.core.calendar.GPCalendar
 import biz.ganttproject.customproperty.CustomColumnsValues
 import biz.ganttproject.customproperty.CustomPropertyClass
 import biz.ganttproject.customproperty.CustomPropertyDefinition
@@ -35,6 +36,8 @@ import net.sourceforge.ganttproject.resource.ResourceEvent
 import net.sourceforge.ganttproject.resource.ResourceView
 import net.sourceforge.ganttproject.task.event.TaskHierarchyEvent
 import net.sourceforge.ganttproject.task.event.TaskListenerAdapter
+import java.util.Calendar
+import java.util.Date
 import java.util.WeakHashMap
 import javax.swing.SwingUtilities
 import kotlin.math.abs
@@ -43,6 +46,11 @@ import kotlin.math.ceil
 /**
  * Part-time resources, pooled ("effort-driven") version: a task holds an amount of work, and its duration is
  * that work divided by the combined pace of the people assigned to it.
+ *
+ * The work is the one input: the duration is always calculated from it, day by day from the task's start, over
+ * the project's working days. A person adds nothing on their days off, as on a holiday: a task whose only person
+ * is off gets longer by that day, and a task shared by several people goes on at the pace of the others.
+ * Progress makes no difference.
  *
  * Everything is kept in custom columns, so the project file stays readable by stock GanttProject
  * (and by the parttime.py script, which applies exactly the same rule):
@@ -69,9 +77,18 @@ class PartTimeScheduler @JvmOverloads constructor(
   private var isSuspended = false
   /** A project was opened, and its upgrade and recalculation wait until the opening is complete, see [completeOpen]. */
   private var isOpenPending = false
+  /**
+   * True while a project that was just opened is brought up to date: a duration that differs from the one this
+   * program last wrote was changed in another program (e.g. stock GanttProject), and the work is derived from it.
+   * At any other time the duration always follows the work.
+   */
+  private var isReconcilingOpen = false
   /** Counts the changes this scheduler made to tasks and resources. */
   private var changeCount = 0
   private var isLaterScheduled = false
+  private var isActivationScheduled = false
+  /** The thread of an edit that recalculates on its own thread, see [editNow]. */
+  private var editThread: Thread? = null
 
   /** What the scheduler needs from the user interface; set by the application once its UI exists. */
   interface Ui {
@@ -88,6 +105,12 @@ class PartTimeScheduler @JvmOverloads constructor(
     synchronized(instances) { instances[taskManager] = this }
     taskManager.addTaskListener(createTaskListener())
     resourceManager.addView(createResourceView())
+    // Holidays and weekends decide which days are working days, and with them where days off fall.
+    try {
+      taskManager.calendar?.addListener { enqueue(taskManager.tasks.asList()) }
+    } catch (e: Exception) {
+      GPLogger.log(e)
+    }
   }
 
   // ------------------------------------------------------------------ queries used by the UI
@@ -111,6 +134,63 @@ class PartTimeScheduler @JvmOverloads constructor(
     PartTimeRule.rate(assignments.map { availability(it.resource) to loadOf(it) })
 
   fun rateFor(task: Task): Double = rateFor(assignmentsOf(task))
+
+  /**
+   * Duration in working days of a task with [work] days of work which starts on [start], done by the people of
+   * [assignments] (the task's own, or those being edited in the task dialog). It is counted day by day over the
+   * project's working days: each day adds the pace of the people who are not off that day.
+   */
+  fun durationFor(start: Date, work: Double, assignments: Collection<ResourceAssignment>): Int {
+    val rate = rateFor(assignments)
+    val people = assignments.map { a ->
+      Person(PartTimeRule.validPercent(availability(a.resource)) * PartTimeRule.validPercent(loadOf(a)) / 100.0,
+        a.resource.daysOff.map { it.start.time to it.finish.time })
+    }
+    if (people.all { it.daysOff.isEmpty() }) return PartTimeRule.durationFor(work, rate)
+    val days = WorkingDays(start)
+    return PartTimeRule.durationFor(work, rate) pace@{ day ->
+      val date = days[day] ?: return@pace -1.0
+      people.sumOf { if (it.isOff(date)) 0.0 else it.pace }
+    }
+  }
+
+  fun durationFor(task: Task, work: Double): Int = durationFor(task.start.time, work, assignmentsOf(task))
+
+  /** A person's share of a task: their pace in percent, and their days off (start inclusive, end exclusive). */
+  private class Person(val pace: Double, val daysOff: List<Pair<Date, Date>>) {
+    fun isOff(day: Date) = daysOff.any { (start, end) -> !day.before(start) && day.before(end) }
+  }
+
+  /** The project's working days from the one of [start] on, the n-th as [get] (n), or null too far on. */
+  private inner class WorkingDays(start: Date) {
+    private val calendar = Calendar.getInstance().apply {
+      time = start
+      set(Calendar.HOUR_OF_DAY, 0)
+      set(Calendar.MINUTE, 0)
+      set(Calendar.SECOND, 0)
+      set(Calendar.MILLISECOND, 0)
+    }
+    private val days = ArrayList<Date>()
+
+    operator fun get(n: Int): Date? {
+      while (days.size <= n) {
+        var skipped = 0
+        while (!isWorkingDay(calendar.time)) {
+          // A calendar without working days: give up rather than loop forever.
+          if (++skipped > 3700) return null
+          calendar.add(Calendar.DATE, 1)
+        }
+        days.add(calendar.time)
+        calendar.add(Calendar.DATE, 1)
+      }
+      return days[n]
+    }
+
+    private fun isWorkingDay(date: Date): Boolean {
+      val calendar = taskManager.calendar ?: return true
+      return (calendar.getDayMask(date) and GPCalendar.DayMask.WORKING) != 0
+    }
+  }
 
   /**
    * The assignments of [task]. Read from the resources' side: when a resource is assigned, the
@@ -247,16 +327,26 @@ class PartTimeScheduler @JvmOverloads constructor(
     }
     isApplying = true
     try {
-      val ready = queue.filter { !isBeingEdited(it) }
-      queue.removeAll(ready.toSet())
-      val assignments = assignmentsByTask()
-      ready.forEach { task ->
-        try {
-          recalculate(task, assignments[task] ?: emptyList())
-        } catch (e: Exception) {
-          GPLogger.log(e)
+      // A recalculated task may be moved or stretched, and so may the tasks that depend on it; their events
+      // queue them again, and they are recalculated in the next pass, for their new dates. A task that keeps
+      // changing (two tasks bound by a finish-finish link, with days off in between) is given up on after a few
+      // passes.
+      val passes = HashMap<Task, Int>()
+      while (true) {
+        val ready = queue.filter { !isBeingEdited(it) && (passes[it] ?: 0) < MAX_PASSES }
+        if (ready.isEmpty()) break
+        queue.removeAll(ready.toSet())
+        val assignments = assignmentsByTask()
+        ready.forEach { task ->
+          passes[task] = (passes[task] ?: 0) + 1
+          try {
+            recalculate(task, assignments[task] ?: emptyList())
+          } catch (e: Exception) {
+            GPLogger.log(e)
+          }
         }
       }
+      queue.removeAll { (passes[it] ?: 0) >= MAX_PASSES }
     } finally {
       isApplying = false
     }
@@ -278,13 +368,14 @@ class PartTimeScheduler @JvmOverloads constructor(
     val oldDuration = task.duration.length
     val oldWork = work(task)
     val oldState = state(task)
+    val start = task.start.time
     val result = PartTimeRule.apply(
       duration = oldDuration,
       work = oldWork,
       state = oldState,
       rate = rateFor(assignments),
-      isComplete = task.completionPercentage >= 100
-    )
+      acceptDuration = isReconcilingOpen
+    ) { work -> durationFor(start, work, assignments) }
     val durationChanged = result.duration != oldDuration
     // Compared as numbers: a file written by parttime.py may spell the same value differently.
     val valuesChanged = !PartTimeRule.sameNumber(result.work, oldWork) || !PartTimeRule.sameState(result.state, oldState)
@@ -327,12 +418,45 @@ class PartTimeScheduler @JvmOverloads constructor(
   private fun enqueue(tasks: Iterable<Task>) {
     if (taskManager is TaskManagerImpl && !taskManager.areEventsEnabled()) return  // loading or importing
     val list = tasks.toList()
-    // Events from our own changes arrive synchronously on the model thread while isApplying is set.
-    // Events from other threads (the JavaFX task table) are handed over to the model thread.
-    modelThread {
-      if (!isApplying && !isSuspended && isActive && list.isNotEmpty()) {
+    // Events from our own changes arrive synchronously on the model thread while isApplying is set: the tasks are
+    // recalculated in the next pass of [flushNow]. Events from other threads (the JavaFX task table) are handed
+    // over to the model thread, unless they come from an edit that recalculates on its own thread ([editNow]).
+    val body = {
+      if (!isSuspended && isActive && list.isNotEmpty()) {
         queue.addAll(list)
         flushNow()
+      }
+    }
+    if (editThread === Thread.currentThread()) body() else modelThread(body)
+  }
+
+  /**
+   * Runs [edit], which changes the project on the current thread (a dialog's OK on the JavaFX thread), with the
+   * recalculation done on this thread right after it, so that it is a part of the same undoable edit.
+   */
+  fun <T> editNow(edit: () -> T): T {
+    val outer = editThread
+    editThread = Thread.currentThread()
+    try {
+      return edit()
+    } finally {
+      editThread = outer
+      if (outer == null) flushNow()
+    }
+  }
+
+  /**
+   * Turns the feature on in a project that doesn't use it yet: a new project, or the empty one the application
+   * starts with, once it gets its first task. Done a moment later, outside of the event that announced the task.
+   */
+  private fun activateSoon() {
+    if (isActive || isActivationScheduled || isSuspended) return
+    isActivationScheduled = true
+    later {
+      isActivationScheduled = false
+      if (!isActive && !isSuspended && !isOpenPending) {
+        activate()
+        recalculateAll()
       }
     }
   }
@@ -345,7 +469,10 @@ class PartTimeScheduler @JvmOverloads constructor(
     it.taskScheduleChangedHandler = { e -> enqueue(e.task) }
     it.taskPropertiesChangedHandler = { e -> enqueue(e.task) }
     it.taskProgressChangedHandler = { e -> enqueue(e.task) }
-    it.taskAddedHandler = { e -> enqueue(e.task) }
+    it.taskAddedHandler = { e ->
+      if (!isActive && !(taskManager is TaskManagerImpl && !taskManager.areEventsEnabled())) activateSoon()
+      enqueue(e.task)
+    }
     it.taskMovedHandler = { e: TaskHierarchyEvent ->
       // A task that lost its last subtask is a plain task again.
       enqueue(listOfNotNull(e.task, e.oldContainer))
@@ -385,6 +512,14 @@ class PartTimeScheduler @JvmOverloads constructor(
     override fun projectCreated() {
       isOpenPending = false
       isSuspended = false
+      // Every new project uses the work model: its columns are there from the start.
+      modelThread {
+        try {
+          if (!isActive) activate()
+        } catch (e: Exception) {
+          GPLogger.log(e)
+        }
+      }
     }
 
     override fun projectOpened(barrierRegistry: BarrierEntrance, barrier: Barrier<IGanttProject>) {
@@ -400,6 +535,9 @@ class PartTimeScheduler @JvmOverloads constructor(
       completion.await {
         isSuspended = false
         queue.clear()
+        // A snapshot taken right after an edit on another thread may miss recalculations done after it; they
+        // are made again, so that the restored project follows the rule. A consistent snapshot doesn't change.
+        modelThread { recalculateAll() }
       }
     }
   }
@@ -418,7 +556,12 @@ class PartTimeScheduler @JvmOverloads constructor(
     val isUpgrade = flagDef() == null
     if (isUpgrade) upgrade()
     // Brings a flagged file up to date if it was edited elsewhere (stock GanttProject, parttime.py).
-    recalculateAll()
+    isReconcilingOpen = true
+    try {
+      recalculateAll()
+    } finally {
+      isReconcilingOpen = false
+    }
     if (isUpgrade || changeCount != changesBefore) {
       try {
         ui?.projectChangedOnOpen()
@@ -454,6 +597,8 @@ class PartTimeScheduler @JvmOverloads constructor(
     /** Columns of the earlier "Full-time days" version, renamed by [upgrade]. */
     const val LEGACY_WORK_COLUMN = "Full-time days"
     const val LEGACY_STATE_COLUMN = "Part-time state (auto)"
+    /** How often one task is recalculated in one go, at most, see [flushNow]. */
+    private const val MAX_PASSES = 8
 
     private val instances = WeakHashMap<TaskManager, PartTimeScheduler>()
 
@@ -484,15 +629,17 @@ class PartTimeScheduler @JvmOverloads constructor(
 }
 
 /**
- * The rule, kept free of GanttProject types so it is easy to test. It is the same rule as in parttime.py:
+ * The rule, kept free of GanttProject types so it is easy to test:
  *
  *   pace     = sum over the task's people of availability × load / 100   (100 if nobody is assigned)
  *   if the task has no work yet:                    work = duration × lastPace / 100
- *   else if duration differs from the state's one:  work = duration × lastPace / 100
- *       (the duration was changed by dragging the bar, typing it in the table, or in another program)
- *   duration = max(1, ceil(work × 100 / pace))
- *   a task that is 100% complete keeps its duration (its work is re-derived from it)
+ *   else if a project was just opened and the duration differs from the state's one:
+ *                                                   work = duration × lastPace / 100
+ *       (the duration was changed in another program, e.g. stock GanttProject)
+ *   duration = the number of working days from the task's start until the work is done, each day adding the
+ *              pace of the people who are not off that day; without days off: max(1, ceil(work × 100 / pace))
  *
+ * At any other time a duration that differs from the work's is put back: the work is the only input.
  * lastPace comes from the state ("<duration>@<pace>"); without a state it is the current pace, so a task seen
  * for the first time keeps its duration. Availability and load must be at least 10 and at most 100; any other
  * value counts as 100.
@@ -520,6 +667,27 @@ object PartTimeRule {
   fun durationFor(work: Double, rate: Double): Int =
     maxOf(1, ceil(work * 100.0 / (validRate(rate) ?: 100.0) - 1e-9).toInt())
 
+  /** Longest duration counted day by day; a task whose people are off for longer falls back to [durationFor]. */
+  const val MAX_DAYS = 20000
+
+  /**
+   * Duration in days of [work] when day n (0 = the task's first day) goes at [paceOnDay] (n) percent of one
+   * full-timer; 0 on a day when everybody is off, negative when there are no more days. With the same pace
+   * every day, this is exactly [durationFor] (work, pace).
+   */
+  fun durationFor(work: Double, rate: Double, paceOnDay: (Int) -> Double): Int {
+    var remaining = work * 100.0
+    for (day in 0 until MAX_DAYS) {
+      val pace = paceOnDay(day)
+      if (pace < 0) break
+      if (pace > 0) {
+        if (remaining / pace <= 1.0 + 1e-9) return day + 1
+        remaining -= pace
+      }
+    }
+    return durationFor(work, rate)
+  }
+
   fun workFor(duration: Int, rate: Double): Double = duration * (validRate(rate) ?: 100.0) / 100.0
 
   fun formatState(duration: Int, rate: Double): String = "$duration@${formatNumber(rate)}"
@@ -546,21 +714,22 @@ object PartTimeRule {
     return if (pa == null || pb == null) a == b else pa.first == pb.first && sameNumber(pa.second, pb.second)
   }
 
-  fun apply(duration: Int, work: Double?, state: String?, rate: Double, isComplete: Boolean): Result {
+  /**
+   * Applies the rule to one task. [acceptDuration] is true only while a project that was just opened is brought
+   * up to date; [durationForWork] counts the days off of the task's people, by default there are none.
+   */
+  @JvmOverloads
+  fun apply(duration: Int, work: Double?, state: String?, rate: Double, acceptDuration: Boolean = false,
+            durationForWork: (Double) -> Int = { durationFor(it, rate) }): Result {
     val pace = validRate(rate) ?: 100.0
     val last = parseState(state)
     val lastPace = last?.second ?: pace
 
     var base = work?.takeIf { it > 0 && it.isFinite() }
-    if (base == null || (last != null && duration != last.first)) {
+    if (base == null || (acceptDuration && last != null && duration != last.first)) {
       base = workFor(duration, lastPace)
     }
-    var newDuration = durationFor(base, pace)
-    if (isComplete && newDuration != duration) {
-      // Finished work keeps its real length.
-      newDuration = duration
-      base = workFor(duration, pace)
-    }
+    val newDuration = durationForWork(base)
     return Result(newDuration, base, formatState(newDuration, pace))
   }
 }

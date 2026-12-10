@@ -21,6 +21,9 @@ package net.sourceforge.ganttproject.task
 import biz.ganttproject.app.Barrier
 import biz.ganttproject.app.BarrierEntrance
 import biz.ganttproject.app.OnBarrierReached
+import biz.ganttproject.core.calendar.CalendarEvent
+import biz.ganttproject.core.calendar.GanttDaysOff
+import biz.ganttproject.core.calendar.WeekendCalendarImpl
 import biz.ganttproject.core.time.CalendarFactory
 import biz.ganttproject.customproperty.CustomPropertyClass
 import biz.ganttproject.customproperty.CustomPropertyDefinition
@@ -38,8 +41,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 class PartTimeRuleTest {
-  private fun apply(duration: Int, work: Double?, state: String?, rate: Double, complete: Boolean = false) =
-    PartTimeRule.apply(duration, work, state, rate, complete)
+  private fun apply(duration: Int, work: Double?, state: String?, rate: Double, acceptDuration: Boolean = false) =
+    PartTimeRule.apply(duration, work, state, rate, acceptDuration)
 
   @Test
   fun `a task seen for the first time keeps its duration`() {
@@ -86,22 +89,56 @@ class PartTimeRuleTest {
   }
 
   @Test
-  fun `a changed duration becomes the new work`() {
-    // e.g. the bar was dragged from 10 to 8 days while the pace is 50%
-    assertEquals(PartTimeRule.Result(8, 4.0, "8@50"), apply(8, 5.0, "10@50", 50.0))
-    // two full-timers, dragged from 5 to 7 days
-    assertEquals(PartTimeRule.Result(7, 14.0, "7@200"), apply(7, 10.0, "5@200", 200.0))
+  fun `a duration changed in another program becomes the new work when the project is opened`() {
+    // the duration was changed from 10 to 8 days in stock GanttProject while the pace is 50%
+    assertEquals(PartTimeRule.Result(8, 4.0, "8@50"), apply(8, 5.0, "10@50", 50.0, acceptDuration = true))
+    // two full-timers, changed from 5 to 7 days
+    assertEquals(PartTimeRule.Result(7, 14.0, "7@200"), apply(7, 10.0, "5@200", 200.0, acceptDuration = true))
   }
 
   @Test
-  fun `a changed duration and pace`() {
+  fun `a duration changed in another program and a new pace`() {
     // duration edited elsewhere while the pace was 100, then the pace became 50
-    assertEquals(PartTimeRule.Result(16, 8.0, "16@50"), apply(8, 5.0, "5@100", 50.0))
+    assertEquals(PartTimeRule.Result(16, 8.0, "16@50"), apply(8, 5.0, "5@100", 50.0, acceptDuration = true))
   }
 
   @Test
-  fun `finished tasks keep their duration`() {
-    assertEquals(PartTimeRule.Result(5, 2.5, "5@50"), apply(5, 5.0, "5@100", 50.0, complete = true))
+  fun `otherwise a changed duration is put back from the work`() {
+    assertEquals(PartTimeRule.Result(10, 5.0, "10@50"), apply(8, 5.0, "10@50", 50.0))
+    assertEquals(PartTimeRule.Result(5, 10.0, "5@200"), apply(7, 10.0, "5@200", 200.0))
+    // even when the task was shortened by a move that kept its end (the task dialog used to do that)
+    assertEquals(PartTimeRule.Result(12, 6.0, "12@50"), apply(2, 6.0, "12@50", 50.0))
+  }
+
+  @Test
+  fun `counting day by day gives the same durations as the formula`() {
+    for (work in listOf(0.1, 0.5, 0.99, 1.0, 2.5, 3.0, 4.5, 5.0, 6.0, 7.3, 10.0, 10.5, 33.3, 99.9, 100.0, 250.0)) {
+      for (rate in listOf(10.0, 12.5, 25.0, 30.0, 33.0, 33.3, 50.0, 66.6, 75.0, 99.9, 100.0, 150.0, 200.0, 333.3)) {
+        assertEquals(PartTimeRule.durationFor(work, rate), PartTimeRule.durationFor(work, rate) { rate }, "work $work at $rate")
+      }
+    }
+  }
+
+  @Test
+  fun `a day nobody works adds a day`() {
+    // 5 days of work at 100%, nobody works on days 2 and 3 (0-based)
+    assertEquals(7, PartTimeRule.durationFor(5.0, 100.0) { if (it == 2 || it == 3) 0.0 else 100.0 })
+    // nobody works on the first day
+    assertEquals(6, PartTimeRule.durationFor(5.0, 100.0) { if (it == 0) 0.0 else 100.0 })
+    // days off after the work is done change nothing
+    assertEquals(5, PartTimeRule.durationFor(5.0, 100.0) { if (it >= 5) 0.0 else 100.0 })
+  }
+
+  @Test
+  fun `a day one of two people is off goes at the pace of the other`() {
+    // 6 days of work, two full-timers: 3 days; one is off on day 1 -> days 0, 1 (half), 2, 3 (half done) = 4 days
+    assertEquals(4, PartTimeRule.durationFor(6.0, 200.0) { if (it == 1) 100.0 else 200.0 })
+  }
+
+  @Test
+  fun `people off for ever fall back to the formula`() {
+    assertEquals(5, PartTimeRule.durationFor(5.0, 100.0) { 0.0 })
+    assertEquals(10, PartTimeRule.durationFor(5.0, 50.0) { if (it < 3) 0.0 else -1.0 })
   }
 
   @Test
@@ -156,17 +193,13 @@ class PartTimeSchedulerTest {
     scheduler.activate()
   }
 
-  private fun task(duration: Int, name: String = "task"): Task {
-    val task = taskManager.createTask()
-    task.move(taskManager.rootTask)
-    task.name = name
-    task.createMutator().also {
-      it.setStart(CalendarFactory.createGanttCalendar(2026, 0, 5))
-      it.setDuration(taskManager.createLength(duration.toLong()))
-      it.commit()
-    }
-    return task
-  }
+  /** A new task, made as the application makes them: its start and duration are set before it is added. */
+  private fun task(duration: Int, name: String = "task"): Task =
+    taskManager.newTaskBuilder()
+      .withName(name)
+      .withStartDate(CalendarFactory.createGanttCalendar(2026, 0, 5).time)
+      .withDuration(taskManager.createLength(duration.toLong()))
+      .build()
 
   private fun person(availability: Int, resourceManager: HumanResourceManager = this.resourceManager): HumanResource {
     val id = nextResourceId++
@@ -262,7 +295,7 @@ class PartTimeSchedulerTest {
   }
 
   @Test
-  fun `dragging the bar keeps the new duration and updates the work`() {
+  fun `a duration set directly is put back from the work`() {
     val t = task(10)
     t.assign(person(100))
     t.assign(person(100))
@@ -271,22 +304,144 @@ class PartTimeSchedulerTest {
       it.setDuration(taskManager.createLength(7L))
       it.commit()
     }
-    assertEquals(7, t.days)
-    assertEquals(14.0, scheduler.work(t))
-    assertEquals("7@200", scheduler.state(t))
+    assertEquals(5, t.days)
+    assertEquals(10.0, scheduler.work(t))
+    assertEquals("5@200", scheduler.state(t))
   }
 
   @Test
-  fun `finished tasks keep their duration`() {
+  fun `progress makes no difference`() {
     val p = person(100)
-    val t = task(5)
-    t.assign(p)
-    t.createMutator().also {
-      it.setCompletionPercentage(100)
-      it.commit()
+    for (progress in listOf(0, 1, 50, 99, 100)) {
+      val t = task(5)
+      t.assign(p)
+      t.createMutator().also {
+        it.setCompletionPercentage(progress)
+        it.commit()
+      }
+      t.customValues.setValue(scheduler.workDef()!!, 8.0)
+      assertEquals(8, t.days, "work changed at $progress%")
     }
     scheduler.setAvailability(p, 50)
+    taskManager.tasks.forEach { assertEquals(16, it.days, "${it.completionPercentage}%") }
+  }
+
+  @Test
+  fun `a predecessor added while the task is being edited keeps its work`() {
+    // The task dialog used to add the link with the task's own changes still open: the move then kept the end.
+    val a = task(10, "a")
+    val b = task(6, "b")
+    b.assign(person(50))
+    assertEquals(12, b.days)
+    assertEquals(6.0, scheduler.work(b))
+    val mutator = b.createMutator()
+    taskManager.dependencyCollection.createDependency(b, a)
+    mutator.commit()
+    assertEquals(a.end, b.start)
+    assertEquals(6.0, scheduler.work(b))
+    assertEquals(12, b.days)
+  }
+
+  private fun GanttDaysOff(from: Int, until: Int) =
+    GanttDaysOff(CalendarFactory.createGanttCalendar(2026, 0, from), CalendarFactory.createGanttCalendar(2026, 0, until))
+
+  @Test
+  fun `a day off stretches the task of the only person on it`() {
+    val p = person(100)
+    val t = task(5)  // 5..9 January (every day is a working day in this test calendar)
+    t.assign(p)
+    p.addDaysOff(GanttDaysOff(7, 9))  // off on the 7th and 8th
+    assertEquals(7, t.days)
+    assertEquals(5.0, scheduler.work(t))
+    p.setDaysOff(emptyList())
     assertEquals(5, t.days)
+  }
+
+  @Test
+  fun `a day one of two people is off goes at the pace of the other`() {
+    val p = person(100)
+    val q = person(100)
+    val t = task(5)
+    t.customValues.setValue(scheduler.workDef()!!, 6.0)
+    t.assign(p)
+    t.assign(q)
+    assertEquals(3, t.days)
+    q.addDaysOff(GanttDaysOff(6, 7))  // q is off on the 6th, the second day
+    assertEquals(4, t.days)
+  }
+
+  @Test
+  fun `days off of a part-timer count at their pace`() {
+    val p = person(50)
+    val t = task(5)
+    t.customValues.setValue(scheduler.workDef()!!, 2.0)
+    t.assign(p)
+    assertEquals(4, t.days)
+    p.addDaysOff(GanttDaysOff(5, 6))  // off on the first day
+    assertEquals(5, t.days)
+  }
+
+  @Test
+  fun `a task moved onto days off gets longer and moved away gets shorter again`() {
+    val p = person(100)
+    p.addDaysOff(GanttDaysOff(20, 23))
+    val t = task(5)
+    t.assign(p)
+    assertEquals(5, t.days)
+    t.createShiftMutator().also {
+      it.shift(taskManager.createLength(14L))  // now from the 19th: off on the 20th, 21st and 22nd
+      it.commit()
+    }
+    assertEquals(8, t.days)
+    t.createShiftMutator().also {
+      it.shift(taskManager.createLength(-14L))
+      it.commit()
+    }
+    assertEquals(5, t.days)
+  }
+
+  @Test
+  fun `a task pushed onto days off by its predecessor gets longer, and so on down the chain`() {
+    val p = person(100)
+    p.addDaysOff(GanttDaysOff(12, 14))  // off on the 12th and 13th
+    val a = task(3, "a")
+    val b = task(3, "b")
+    val c = task(2, "c")
+    b.assign(p)
+    taskManager.dependencyCollection.createDependency(c, b)
+    assertEquals(3, b.days)
+    taskManager.dependencyCollection.createDependency(b, a)  // b moves to the 8th: 8, 9, 10
+    assertEquals(3, b.days)
+    a.customValues.setValue(scheduler.workDef()!!, 5.0)  // b moves to the 10th: 10, 11, (12, 13 off), 14
+    assertEquals(a.end, b.start)
+    assertEquals(5, b.days)
+    assertEquals(b.end, c.start)
+    assertEquals(2, c.days)
+  }
+
+  @Test
+  fun `a day off on a weekend or a holiday changes nothing, and a new holiday is taken into account`() {
+    val calendar = WeekendCalendarImpl()
+    val builder = TestSetupHelper.newTaskManagerBuilder().withCalendar(calendar)
+    val tm = builder.build()
+    val rm = builder.resourceManager
+    val s = PartTimeScheduler(tm, rm, { it() }, { })
+    s.activate()
+    val p = rm.newResourceBuilder().withName("p").withID(1).build()
+    val t = tm.newTaskBuilder()
+      .withStartDate(CalendarFactory.createGanttCalendar(2026, 0, 5).time)  // Monday
+      .withDuration(tm.createLength(5L))
+      .build()
+    t.assignmentCollection.addAssignment(p).load = 100f
+    assertEquals(5, t.duration.length)
+    p.addDaysOff(GanttDaysOff(10, 12))  // the weekend after the task
+    assertEquals(5, t.duration.length)
+    p.setDaysOff(listOf(GanttDaysOff(9, 13)))  // Friday to Monday: Friday is the task's last working day
+    assertEquals(7, t.duration.length)  // Friday and Monday lost, so it ends on Tuesday
+    calendar.setPublicHolidays(listOf(CalendarEvent.newEvent(
+      CalendarFactory.createGanttCalendar(2026, 0, 9).time, false, CalendarEvent.Type.HOLIDAY, "holiday", null)))
+    // Friday is now a holiday for everyone: the task skips it anyway, and loses only Monday
+    assertEquals(6, t.duration.length)
   }
 
   @Test
