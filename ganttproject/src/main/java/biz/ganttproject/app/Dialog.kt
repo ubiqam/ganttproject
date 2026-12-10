@@ -489,6 +489,8 @@ class DialogControllerFx(private val dialogPane: DialogPaneExt, private val dial
     }
     return setupButton(buttonType) { btn ->
       btn.text = action.name
+      // A message next to the buttons takes the room it needs from itself, not from the buttons ("Ca...").
+      btn.minWidth = Region.USE_PREF_SIZE
       action.addPropertyChangeListener { event ->
         if (event.propertyName == Action.NAME) {
           btn.text = action.name

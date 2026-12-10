@@ -1,5 +1,6 @@
 /*
 Copyright 2025 Dmitry Barashev,  BarD Software s.r.o
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): a test for a duration changed twice in a row.
 
 This file is part of GanttProject, an open-source project management tool.
 
@@ -27,6 +28,8 @@ import net.sourceforge.ganttproject.TestSetupHelper
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
+import java.util.concurrent.Executor
+import org.w3c.util.DateParser
 import java.time.format.DateTimeFormatter
 
 class TaskDatesControllerTest {
@@ -42,6 +45,30 @@ class TaskDatesControllerTest {
       assertEquals("2025-09-23", it.endDateOption.toIsoDate())
     }
 
+  }
+
+  // GanttProject Ubiqam edition: the duration changed twice before the dispatcher caught up (Work typed as "2",
+  // then "20") moved the start back by the difference.
+  @Test
+  fun `a duration changed twice in a row keeps the start`() {
+    val queue = ArrayDeque<Runnable>()
+    val coroutineScope = CoroutineScope(Executor { queue.addLast(it) }.asCoroutineDispatcher())
+    val taskManager = TestSetupHelper.newTaskManagerBuilder().build()
+    val task = taskManager.newTaskBuilder().withName("task1")
+      .withStartDate(DateParser.toJavaDate(LocalDate.parse("2025-09-22"))).withDuration(taskManager.createLength(10)).build()
+    val milestoneOption = ObservableBoolean("foo", false)
+    TaskDatesController(task, milestoneOption, coroutineScope).let {
+      it.durationOption.set(2, "work")
+      it.durationOption.set(20, "work")
+      var runs = 0
+      while (queue.isNotEmpty() && runs++ < 1000) queue.removeFirst().run()
+      assertEquals(0, queue.size, "the dates kept changing each other")
+      assertEquals("2025-09-22", it.startDateOption.toIsoDate())
+      assertEquals(20, it.durationOption.value)
+      assertEquals(DateTimeFormatter.ISO_DATE.format(DateParser.toLocalDate(
+        task.manager.calendar.shiftDate(DateParser.toJavaDate(LocalDate.parse("2025-09-22")), task.manager.createLength(20)))),
+        it.endDateOption.toIsoDate())
+    }
   }
 }
 

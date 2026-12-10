@@ -151,7 +151,8 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
   override fun numeric(property: ObservableInt, optionValues: (IntDisplayOptions.()->Unit)?) {
     rowBuilders.add(run {
       val options = optionValues?.let { IntDisplayOptions().apply(it) } ?: IntDisplayOptions()
-      createOptionItem(property, createIntOptionEditor(property, options))
+      // The options go to the row too, for its label text.
+      createOptionItem(property, createIntOptionEditor(property, options), options)
     })
   }
 
@@ -327,6 +328,7 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
         }
         try {
           val parsedDate = displayOptions.stringConverter.fromString(unvalidatedValue)
+            ?.takeUnless(::isUnfinishedDate)
             ?: throw ValidationException("The date $unvalidatedValue can't be parsed using the current date format")
           option.validator.invoke(ObservableEvent(option.value, parsedDate, textEditor)).onFailure { msg ->
             throw ValidationException(msg)
@@ -355,6 +357,7 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
       picker.valueProperty().subscribe { oldValue, newValue ->
         // A text which is not a date leaves the value as it was: the field shows what is wrong with the text.
         if (newValue == null && option.value != null) return@subscribe
+        if (newValue != null && isUnfinishedDate(newValue)) return@subscribe
         try {
           option.set(newValue, picker)
         } catch (ex: ValidationException) {
@@ -365,6 +368,12 @@ class PropertyPaneBuilderImpl(private val localizer: Localizer, private val grid
       picker.converter = converter
     }
   }
+
+  /**
+   * A date whose year has fewer than four digits is a date still being typed: "05/01/2" on the way to "05/01/2027"
+   * is not the year 2 (GanttProject Ubiqam edition). Such a date used to reach the task dates and break them.
+   */
+  private fun isUnfinishedDate(date: LocalDate) = date.year < 1000
 
   /**
    * A whole number is typed as text, like any other value: it is taken as it is typed, and a number which is not

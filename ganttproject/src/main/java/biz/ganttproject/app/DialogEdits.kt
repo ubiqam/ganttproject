@@ -75,7 +75,8 @@ fun commitPendingEdits(scene: Scene?) {
 fun isPopupShowing(window: Window?): Boolean {
   if (window == null) return false
   return Window.getWindows().any { popup ->
-    popup is PopupWindow && popup !is Tooltip && popup.isShowing && popup.rootOwner() === window
+    // A PopupControl: not a notification (a plain Popup), which must not stop Esc and Enter.
+    popup is PopupControl && popup !is Tooltip && popup.isShowing && popup.rootOwner() === window
   }
 }
 

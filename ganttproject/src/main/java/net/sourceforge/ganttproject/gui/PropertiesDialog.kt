@@ -29,6 +29,7 @@ import javafx.scene.control.Tab
 import javafx.scene.control.TabPane
 import javafx.scene.layout.StackPane
 import net.sourceforge.ganttproject.action.GPAction
+import net.sourceforge.ganttproject.task.PartTimeText
 import javax.swing.JComponent
 import javax.swing.SwingUtilities
 
@@ -82,7 +83,9 @@ fun propertiesDialog(title: String, id: String, actions: List<GPAction>, validat
         errorPane.onError(null)
       } else {
         dialogController.setButtonPaneNode(errorPane.fxNode)
-        errorPane.onError(errors.first())
+        // The other problems are shown under their fields, maybe on other tabs (Ubiqam edition).
+        errorPane.onError(if (errors.size == 1) errors.first()
+          else PartTimeText.text("errors.more", "{0} (and {1} more)", errors.first(), errors.size - 1))
 
       }
     }

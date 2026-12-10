@@ -50,7 +50,10 @@ import javafx.scene.control.ContentDisplay
 import javafx.scene.layout.*
 import javafx.scene.shape.Rectangle
 import kotlinx.coroutines.CoroutineScope
+import net.sourceforge.ganttproject.GPLogger
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.javafx.JavaFx
 import net.sourceforge.ganttproject.action.GPAction
 import net.sourceforge.ganttproject.language.GanttLanguage
@@ -73,7 +76,10 @@ class MainPropertiesPanel(private val task: Task, private val taskView: TaskView
   val validationErrors = FXCollections.observableArrayList<String>()
   var defaultColor: ColorOption? = null
 
-  private val coroutineScope = CoroutineScope(Dispatchers.JavaFx)
+  // A failure of one update of the dates is logged and doesn't stop the next ones (with a plain scope, the first
+  // failure cancelled the scope, and the end date stopped following the start for the rest of the dialog).
+  private val coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.JavaFx +
+    CoroutineExceptionHandler { _, ex -> GPLogger.logToLogger(ex) })
   private val nameOption = ObservableString("name", task.name)
   private val milestoneOption = ObservableBoolean("milestone", task.isMilestone)
   private val taskDatesController = TaskDatesController(task, milestoneOption, coroutineScope)
