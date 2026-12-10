@@ -1,5 +1,7 @@
 /*
 Copyright 2022 BarD Software s.r.o, GanttProject Cloud OU, Dmitry Barashev
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): an older days-off entry with the same start and end date
+is one day off.
 
 This file is part of GanttProject, an open-source project management tool.
 
@@ -28,6 +30,7 @@ import net.sourceforge.ganttproject.gui.zoom.ZoomManager
 import net.sourceforge.ganttproject.resource.HumanResourceManager
 import net.sourceforge.ganttproject.roles.Role
 import net.sourceforge.ganttproject.roles.RoleManager
+import java.util.Calendar
 import net.sourceforge.ganttproject.roles.RolePersistentID
 import net.sourceforge.ganttproject.roles.RoleSet
 
@@ -73,7 +76,14 @@ class ResourceLoader(private val resourceManager: HumanResourceManager, private 
         val startDate = xmlVacation.startDate
         val endDate = xmlVacation.endDate
         if (startDate.isNotBlank() && endDate.isNotBlank()) {
-          it.addDaysOff(GanttDaysOff(GanttCalendar.parseXMLDate(startDate), GanttCalendar.parseXMLDate(endDate)))
+          val start = GanttCalendar.parseXMLDate(startDate)
+          var end = GanttCalendar.parseXMLDate(endDate)
+          // The end is the day after the last day off, as the Days off tab stores it. Older files have entries
+          // with the same start and end date, like the one above: that is one day off, not none (Ubiqam edition).
+          if (end.compareTo(start) <= 0) {
+            end = start.clone().also { day -> day.add(Calendar.DATE, 1) }
+          }
+          it.addDaysOff(GanttDaysOff(start, end))
         }
       } ?: run {
         // LOG

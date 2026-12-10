@@ -7,7 +7,8 @@ Linux, Windows and macOS for every push and pull request to `ubi-master`, and be
 (`.github/workflows/ubiqam-tests.yml`). Each release also installs its Linux package on Ubuntu 22.04 and
 24.04 and opens a project with it (`ubiqam/smoke-test-lin.sh`). The part-time resources are tested by:
 
-- `PartTimeSchedulerTest`: the rule (Duration = Work ÷ pace) and how the app applies it to tasks and people;
+- `PartTimeSchedulerTest`, `PartTimeRuleTest`: the rule (work, pace and days off give the duration) and how the
+  app applies it to tasks and people, at any progress, and when it opens a file;
 - `PartTimeFilesTest`: real project files, read, opened and saved as in the app, with the app's project
   database (an error shown while opening fails the test): the made-up sample projects in
   `ganttproject-tester/resources/parttime/` (a stock GanttProject file, one with a part-time person, one of the
@@ -19,6 +20,16 @@ Working together on one shared project file is tested by `ProjectMergeTest` (eve
 to sample files), `SharingSessionTest` (each case of the design on a fake OneDrive of several computers) and
 `RandomSharingTest` (three people editing, saving, going offline and restarting at random; set
 `SHARING_FIRST_ROUND` and `SHARING_ROUNDS` to run more rounds than the 60 run by default).
+
+The properties windows and days off are tested by:
+
+- `StartCheckTest`: the start the task window expects on OK is the one the scheduler gives, for every kind of
+  link, lag and hardness, an earliest start and a summary task's links;
+- `TaskDatesControllerTest`: dates in the task window stay as typed while the duration follows the work;
+- `TaskResourcesPanelTest`: people and loads change only on OK;
+- `LoadDistributionDaysOffTest`, `ResourceLoaderDaysOffTest`: days off on the resource chart, and as read from
+  files;
+- `IcsFileImporterTest`: calendar events without an end date.
 
 ## By hand, before publishing a release
 
@@ -48,11 +59,22 @@ real one.
       "Work (days)";
       the app asks to save it when closing.
 - [ ] Resource properties: set a person's Availability % to 50; the durations of their tasks double
-      (when they work alone at 100% load). Values below 10 or above 100 are refused.
-- [ ] Task properties: change Work (days); the duration follows; duration and end date can't be edited; a
-      completed task's Work can't be edited.
+      (when they work alone at 100% load). With 5, OK keeps the window open and says what is wrong under the field.
+- [ ] Task properties: change Work (days); the duration follows; duration and end date are greyed; a completed
+      task's work and start can be changed.
+- [ ] In the properties windows, a value typed and left with Tab or a click elsewhere is kept; Enter keeps it and
+      presses OK; Esc, Cancel and the window's close button discard everything.
+- [ ] Add a predecessor to a task: the task moves after it and keeps its work. Type a start before the
+      predecessor ends and press OK: the window stays open and says why under Begin date.
 - [ ] Assign a second person to a task in its properties: the duration shown changes before you press OK.
-- [ ] Load (in the task's Resources tab or the resource's Assignments) below 10 or above 100 is refused.
+- [ ] Load (in the task's Resources tab or the resource's Assignments) below 10 or above 100: OK keeps the window
+      open and says what is wrong.
+- [ ] Give a person days off inside one of their tasks: the task gets longer, and the Resources Chart shows no
+      load on those days.
+- [ ] In the chart, the ends of a bar can't be dragged; Cmd+drag (Ctrl+drag on Windows and Linux) moves a task;
+      the progress handle can be dragged at any progress. In the table, End date and Duration can't be edited.
+- [ ] Project → Properties → Calendar: "Israel Holidays 2025-2035" can be chosen; a task over Passover skips its
+      first and last days.
 - [ ] Save, close and open again: nothing changes and the app doesn't ask to save.
 - [ ] Change the duration of a task in the official GanttProject, save, open in GanttProject Ubiqam: no error
       appears; the task keeps the new duration and its work is updated.

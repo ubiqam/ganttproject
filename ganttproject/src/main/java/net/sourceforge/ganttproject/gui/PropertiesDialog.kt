@@ -1,5 +1,6 @@
 /*
 Copyright 2025 Dmitry Barashev,  BarD Software s.r.o
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): OK checks the values and keeps the dialog open if one is wrong.
 
 This file is part of GanttProject, an open-source project management tool.
 
@@ -28,6 +29,7 @@ import javafx.scene.control.Tab
 import javafx.scene.control.TabPane
 import javafx.scene.layout.StackPane
 import net.sourceforge.ganttproject.action.GPAction
+import net.sourceforge.ganttproject.task.PartTimeText
 import javax.swing.JComponent
 import javax.swing.SwingUtilities
 
@@ -58,9 +60,13 @@ fun swingTab(title: String, createContents: ()->JComponent): PropertiesDialogTab
  * - a list of dialog actions.
  * - a list of tabs to be inserted into the tab pane.
  * - an observable list of validation errors to be shown in the dialog UI.
+ * - [validate], called when OK is pressed: the index of the tab to show if something is wrong (the dialog stays
+ *   open then), or null.
  */
+@JvmOverloads
 fun propertiesDialog(title: String, id: String, actions: List<GPAction>, validationErrors: ObservableList<String>,
-                     tabProviders: List<PropertiesDialogTabProvider>, setupCode: (DialogController)->Unit={}) {
+                     tabProviders: List<PropertiesDialogTabProvider>, setupCode: (DialogController)->Unit={},
+                     validate: () -> Int? = { null }) {
   dialog(title, id) { dialogController ->
     dialogController.addStyleSheet("/biz/ganttproject/app/ErrorPane.css");
     dialogController.addStyleSheet("/biz/ganttproject/app/TabPane.css");
@@ -77,7 +83,9 @@ fun propertiesDialog(title: String, id: String, actions: List<GPAction>, validat
         errorPane.onError(null)
       } else {
         dialogController.setButtonPaneNode(errorPane.fxNode)
-        errorPane.onError(errors.first())
+        // The other problems are shown under their fields, maybe on other tabs (Ubiqam edition).
+        errorPane.onError(if (errors.size == 1) errors.first()
+          else PartTimeText.text("errors.more", "{0} (and {1} more)", errors.first(), errors.size - 1))
 
       }
     }
@@ -89,6 +97,13 @@ fun propertiesDialog(title: String, id: String, actions: List<GPAction>, validat
     dialogController.setContent(tabbedPane);
     dialogController.setupButton(actions[0]);
     dialogController.setupButton(actions[1]);
+    dialogController.beforeOk = {
+      val tab = validate()
+      if (tab != null && tab in tabbedPane.tabs.indices) {
+        tabbedPane.selectionModel.select(tab)
+      }
+      tab == null
+    }
     //dialogController.setButtonPaneNode(errorPane.fxNode);
     dialogController.setEscCloseEnabled(true)
 

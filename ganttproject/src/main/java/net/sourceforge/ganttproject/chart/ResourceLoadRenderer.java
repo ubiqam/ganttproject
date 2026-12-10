@@ -1,6 +1,7 @@
 /*
 GanttProject is an opensource project management tool. License: GPL3
 Copyright (C) 2010-2011 Dmitry Barashev, GanttProject Team
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): the loads are calculated afresh for each drawing.
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -98,6 +99,9 @@ class ResourceLoadRenderer extends ChartRendererBase {
 
     for (HumanResource humanResource : humanResources) {
       List<CapacityHeatmapSceneBuilder.Load> loads = new ArrayList<>();
+      // Calculated afresh for each drawing (Ubiqam edition): the loads kept by the person were not updated when a
+      // task was moved or got longer, and the chart showed the old dates.
+      humanResource.resetLoads();
       List<Load> tasksLoads = humanResource.getLoadDistribution().getTasksLoads();
       for (Load taskLoad : tasksLoads) {
         Integer taskId = null;

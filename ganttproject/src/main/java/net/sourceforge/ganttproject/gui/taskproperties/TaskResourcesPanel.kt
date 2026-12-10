@@ -1,6 +1,7 @@
 /*
 Copyright 2003-2026 Dmitry Barashev, BarD Software s.r.o.
-Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (pace, load must be 10% to 100%).
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (pace, load must be 10% to 100%);
+assignments applied on OK only, and checked.
 
 This file is part of GanttProject, an opensource project management tool.
 
@@ -19,7 +20,14 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
  */
 package net.sourceforge.ganttproject.gui.taskproperties
 
+import biz.ganttproject.app.DraftTextCell
 import biz.ganttproject.app.FXThread
+import biz.ganttproject.app.afterThisEvent
+import biz.ganttproject.app.errorCaption
+import biz.ganttproject.app.showError
+import javafx.collections.MapChangeListener
+import javafx.scene.layout.Priority
+import javafx.scene.layout.VBox
 import biz.ganttproject.app.PropertyPane
 import biz.ganttproject.app.PropertyPaneBuilderImpl
 import biz.ganttproject.app.RootLocalizer
@@ -34,12 +42,10 @@ import javafx.scene.Node
 import javafx.scene.control.*
 import javafx.scene.control.cell.CheckBoxTableCell
 import javafx.scene.control.cell.ChoiceBoxTableCell
-import javafx.scene.control.cell.TextFieldTableCell
 import javafx.scene.layout.BorderPane
 import javafx.scene.layout.Region
 import javafx.util.Callback
 import javafx.util.StringConverter
-import javafx.util.converter.DefaultStringConverter
 import net.sourceforge.ganttproject.gui.AbstractTableAndActionsComponentFx
 import net.sourceforge.ganttproject.gui.TableView2TableActionsModel
 import net.sourceforge.ganttproject.resource.HumanResource
@@ -58,6 +64,10 @@ import java.math.BigDecimal
 
 /**
  * JavaFX panel for managing task resource assignments.
+ *
+ * GanttProject Ubiqam edition: the assignments are edited as drafts and applied only when OK is pressed (Cancel
+ * leaves them as they were); a load which is not valid or a person listed twice are shown under the table, and OK
+ * keeps the dialog open.
  */
 class TaskResourcesPanel(
   private val task: Task,
@@ -66,19 +76,25 @@ class TaskResourcesPanel(
 ) {
   private val tableItems: ObservableList<ResourceAssignmentRow> = FXCollections.observableArrayList()
   private val tableView = TableView2<ResourceAssignmentRow>()
-  private val innerModel = ResourceAssignmentTableModel(task)
+  private val originals = task.assignmentCollection.assignments.toList()
+  private val drafts = originals.map {
+    AssignmentDraft(it, it.resource, PartTimeRule.formatNumber(it.load.toDouble()), it.isCoordinator, it.roleForAssignment)
+  }.toMutableList()
+  private val errorCaption = errorCaption()
 
-  /** The assignments as edited in this tab, not committed yet. */
-  val editedAssignments: List<ResourceAssignment> get() = innerModel.assignments
+  /** What is wrong with the assignments, one message per problem; empty if nothing. */
+  val errors: ObservableList<String> = FXCollections.observableArrayList()
+
+  /** The people as edited in this tab, with their loads in percent (null if not valid). */
+  val pendingLoads: List<Pair<HumanResource, Double?>> get() = drafts.map { it.resource to it.load }
 
   /** Called when people or loads are changed in this tab. */
   var onAssignmentsChanged: () -> Unit = {}
 
   private val model = object : TableView2TableActionsModel<ResourceAssignmentRow>(tableView) {
     override fun delete(indices: IntArray) {
-      innerModel.delete(indices)
-      refreshTable()
-      onAssignmentsChanged()
+      indices.filter { it < drafts.size }.map { drafts[it] }.let { drafts.removeAll(it) }
+      onChanged()
     }
 
     override fun onAdd() {
@@ -91,27 +107,22 @@ class TaskResourcesPanel(
     override fun refreshTable() {
       val currentSelection = selectedRow
       tableItems.clear()
-      val assignments = innerModel.assignments
-      assignments.forEach { assignment ->
-        tableItems.add(ResourceAssignmentRow(assignment))
-      }
+      drafts.forEach { tableItems.add(ResourceAssignmentRow(it)) }
       // The last row is for adding new assignments
       tableItems.add(ResourceAssignmentRow(null))
       selectedRow = currentSelection
     }
+  }
 
-    fun commit() {
-      innerModel.commit()
-    }
-
-    fun setValueAt(value: Any?, row: Int, col: Int) {
-      innerModel.setValueAt(value, row, col)
-      onAssignmentsChanged()
-    }
+  private fun onChanged() {
+    validate()
+    afterThisEvent { model.refreshTable() }
+    onAssignmentsChanged()
   }
 
   private val costIsCalculated = ObservableBoolean("option.taskProperties.cost.calculated.label", task.cost.isCalculated)
   private val costValue = ObservableMoney("option.taskProperties.cost.value", task.cost.value)
+  private var costErrors: Map<*, String> = emptyMap<Any, String>()
 
   val title: String = i18n.formatText("human")
   private val tableAndActions = AbstractTableAndActionsComponentFx(tableView, model)
@@ -140,52 +151,57 @@ class TaskResourcesPanel(
 
       // ID column
       val idCol = TableColumn2<ResourceAssignmentRow, String>(i18n.formatText("id")).apply {
-        setCellValueFactory { SimpleStringProperty(it.value.assignment?.resource?.id?.toString() ?: "") }
+        setCellValueFactory { SimpleStringProperty(it.value.draft?.resource?.id?.toString() ?: "") }
         prefWidth = 50.0
         isEditable = false
       }
 
       // Resource name column with combo box editor
       val nameCol = TableColumn2<ResourceAssignmentRow, HumanResource?>(i18n.formatText("resourcename")).apply {
-        setCellValueFactory { SimpleObjectProperty(it.value.assignment?.resource) }
+        setCellValueFactory { SimpleObjectProperty(it.value.draft?.resource) }
         setCellFactory { ResourceComboTableCell(hrManager) }
         setOnEditCommit { event ->
-          val row = event.rowValue
-          val newResource = event.newValue
-          if (row.assignment == null) {
-            if (newResource != null) {
-              model.setValueAt(newResource, tableItems.size - 1, 1)
-              model.refreshTable()
-            }
+          val newResource = event.newValue ?: return@setOnEditCommit
+          val draft = event.rowValue?.draft
+          if (draft == null) {
+            drafts.add(AssignmentDraft(null, newResource, "100", drafts.isEmpty(), newResource.role))
           } else {
-            model.setValueAt(newResource, event.tablePosition.row, 1)
-            model.refreshTable()
+            draft.resource = newResource
           }
+          onChanged()
         }
         isEditable = true
         prefWidth = 200.0
       }
 
-      // Load/Unit column
+      // Load/Unit column. The text is kept when the user leaves the cell, and checked.
       val unitCol = TableColumn2<ResourceAssignmentRow, String>(i18n.formatText("unit")).apply {
-        setCellValueFactory { SimpleStringProperty(it.value.assignment?.load?.toString() ?: "") }
-        setCellFactory { TextFieldTableCell(DefaultStringConverter()) }
-        setOnEditCommit { event ->
-          try {
-            model.setValueAt(event.newValue, event.tablePosition.row, 2)
-          } catch (e: NumberFormatException) {
-          }
-          model.refreshTable()
+        setCellValueFactory { SimpleStringProperty(it.value.draft?.loadText ?: "") }
+        setCellFactory {
+          DraftTextCell<ResourceAssignmentRow>(
+            save = { row, text ->
+              row.draft?.takeIf { it in drafts }?.let {
+                it.loadText = text
+                onChanged()
+              }
+            },
+            isInvalid = { row -> row.draft?.let { !PartTimeRule.isValidPercent(it.load) } ?: false },
+            canEdit = { row -> row.draft != null }
+          )
         }
         isEditable = true
         prefWidth = 80.0
       }
 
       // Coordinator column. The check box is bound to the value which the cell value factory
-      // returns, so that value has to be the one which writes into the assignment. See
-      // coordinatorProperty below.
+      // returns, so that value has to be the one which writes into the draft.
       val coordinatorCol = TableColumn2<ResourceAssignmentRow, Boolean>(i18n.formatText("coordinator")).apply {
-        setCellValueFactory { coordinatorProperty(it.value.assignment) }
+        setCellValueFactory { row ->
+          val draft = row.value.draft
+          SimpleBooleanProperty(draft?.isCoordinator ?: false).also { property ->
+            property.addListener { _, _, isCoordinator -> draft?.isCoordinator = isCoordinator }
+          }
+        }
         cellFactory = CheckBoxTableCell.forTableColumn(this)
         isEditable = true
         prefWidth = 100.0
@@ -199,14 +215,15 @@ class TaskResourcesPanel(
         }
       }
       val roleCol = TableColumn2<ResourceAssignmentRow, Role>(i18n.formatText("role")).apply {
-        setCellValueFactory { SimpleObjectProperty(it.value.assignment?.roleForAssignment) }
+        setCellValueFactory { SimpleObjectProperty(it.value.draft?.role) }
         cellFactory = ChoiceBoxTableCell.forTableColumn(
           roleStringConverter,
           FXCollections.observableArrayList(roleManager.enabledRoles.toList())
         )
         setOnEditCommit { event ->
-          model.setValueAt(event.newValue, event.tablePosition.row, 4)
-          model.refreshTable()
+          val draft = event.rowValue?.draft ?: return@setOnEditCommit
+          event.newValue?.let { draft.role = it }
+          onChanged()
         }
         isEditable = true
         prefWidth = 150.0
@@ -215,23 +232,14 @@ class TaskResourcesPanel(
       columns.addAll(idCol, nameCol, unitCol, coordinatorCol, roleCol)
     }
 
-    // Create split layout with table and cost panel
-//    val mainContent = HBox().apply {
-//      spacing = 10.0
-//      children.addAll(
-//        tableView.apply { HBox.setHgrow(this, Priority.SOMETIMES) },
-//        createCostPanel().apply {
-//          HBox.setHgrow(this, Priority.SOMETIMES)
-//        }
-//      )
-//    }
     val tableComponent = tableAndActions.fxComponent
+    VBox.setVgrow(tableComponent, Priority.ALWAYS)
     return BorderPane().apply {
       stylesheets.add("/biz/ganttproject/task/TaskPropertiesDialog.css")
       stylesheets.add("/biz/ganttproject/app/tables.css")
       stylesheets.add("/biz/ganttproject/app/buttons.css")
       styleClass.addAll("tab-contents", "pane-task-resources")
-      center = tableComponent
+      center = VBox(tableComponent, errorCaption)
       right = createCostPanel()
     }
   }
@@ -259,18 +267,63 @@ class TaskResourcesPanel(
     val calculatedValueLabel = Label(task.cost.calculatedValue.toPlainString())
     propertyPane.add(calculatedValueLabel, 1, 1)
     builder.createMoneyOptionEditor(costValue).also { propertyPane.add(it, 1, 2) }
+    costErrors = builder.validationErrors
+    builder.validationErrors.addListener(MapChangeListener { validate() })
 
     return propertyPane
   }
 
+  /** Checks the assignments; the problems are shown under the table and listed in [errors]. True if there are none. */
+  fun validate(): Boolean {
+    val messages = mutableListOf<String>()
+    drafts.forEach { draft ->
+      if (!PartTimeRule.isValidPercent(draft.load)) {
+        messages.add("${draft.resource.name}: ${i18n.formatText("unit")} — ${PartTimeText.invalidPercent()}")
+      }
+    }
+    drafts.groupBy { it.resource }.filter { it.value.size > 1 }.keys.forEach {
+      messages.add(PartTimeText.text("links.twice", "{0} is listed twice", it.name))
+    }
+    if (!costIsCalculated.value) {
+      costErrors.values.forEach { messages.add("${i18n.formatText("optionGroup.task.cost.label")}: $it") }
+    }
+    if (messages != errors) {
+      errors.setAll(messages)
+    }
+    errorCaption.showError(messages.joinToString("\n").ifEmpty { null })
+    return messages.isEmpty()
+  }
+
+  private fun isChanged(): Boolean = drafts.size != originals.size || drafts.any { draft ->
+    val original = draft.original
+    original == null || original.resource != draft.resource || !PartTimeRule.sameNumber(original.load.toDouble(), draft.load) ||
+      original.isCoordinator != draft.isCoordinator || original.roleForAssignment != draft.role
+  }
+
+  /** Sets the cost of the task. Called on OK, with the task's mutator. */
   fun commit(mutator: TaskMutator) {
-    model.commit()
     val cost = if (costIsCalculated.value) {
       CostStub(BigDecimal.ZERO, true)
     } else {
       CostStub(costValue.value, false)
     }
     mutator.setCost(cost)
+  }
+
+  /** Applies the assignments. Called on OK, once the task itself is saved. */
+  fun commitAssignments() {
+    if (!isChanged()) return
+    val kept = drafts.mapNotNull { draft -> draft.original?.takeIf { it.resource == draft.resource } }.toSet()
+    originals.filter { it !in kept }.forEach { it.delete() }
+    val mutator = task.assignmentCollection.createMutator()
+    drafts.forEach { draft ->
+      val assignment = draft.original?.takeIf { it in kept } ?: mutator.addAssignment(draft.resource)
+      val load = (draft.load ?: 100.0).toFloat()
+      if (assignment.load != load) assignment.load = load
+      if (assignment.isCoordinator != draft.isCoordinator) assignment.isCoordinator = draft.isCoordinator
+      draft.role?.let { if (assignment.roleForAssignment != it) assignment.roleForAssignment = it }
+    }
+    mutator.commit()
   }
 
   fun requestFocus() {
@@ -281,103 +334,21 @@ class TaskResourcesPanel(
 // --------------------------------------------------------------------------------------------------------------------
 private val i18n = RootLocalizer
 
-/**
- * The writable property behind the check box of the coordinator column.
- */
-private fun coordinatorProperty(assignment: ResourceAssignment?): SimpleBooleanProperty =
-  SimpleBooleanProperty(assignment?.isCoordinator ?: false).also { property ->
-    property.addListener { _, _, isCoordinator -> assignment?.isCoordinator = isCoordinator }
-  }
-
-// --------------------------------------------------------------------------------------------------------------------
-
-/**
- * Table model for resource assignments.
- */
-private class ResourceAssignmentTableModel(task: Task) {
-  private val assignmentCollection = task.assignmentCollection
-  private val mutator = assignmentCollection.createMutator()
-  private val _assignments = assignmentCollection.assignments.toMutableList()
-
-  val assignments: List<ResourceAssignment>
-    get() = _assignments.toList()
-
-  fun setValueAt(value: Any?, row: Int, col: Int) {
-    if (row >= _assignments.size) {
-      createAssignment(value)
-    } else {
-      updateAssignment(value, row, col)
-    }
-  }
-
-  private fun updateAssignment(value: Any?, row: Int, col: Int) {
-    val assignment = _assignments[row]
-    when (col) {
-      4 -> { // Role
-        if (value is Role) {
-          assignment.roleForAssignment = value
-        }
-      }
-      3 -> { // Coordinator
-        if (value is Boolean) {
-          assignment.isCoordinator = value
-        }
-      }
-      2 -> { // Load
-        try {
-          val load = value.toString().toFloat()
-          // Part-time resources (Ubiqam edition): a load must be at least 10% and at most 100%.
-          if (PartTimeRule.isValidPercent(load.toDouble())) {
-            assignment.load = load
-          } else {
-            PartTimeText.warnInvalidPercent(i18n.formatText("unit"), value)
-          }
-        } catch (e: NumberFormatException) {
-        }
-      }
-      1 -> { // Resource
-        if (value == null) {
-          assignment.delete()
-          _assignments.removeAt(row)
-        } else if (value is HumanResource) {
-          val load = assignment.load
-          val coord = assignment.isCoordinator
-          assignment.delete()
-          mutator.deleteAssignment(assignment.resource)
-          val newAssignment = mutator.addAssignment(value)
-          newAssignment.load = load
-          newAssignment.isCoordinator = coord
-          _assignments[row] = newAssignment
-        }
-      }
-    }
-  }
-
-  private fun createAssignment(value: Any?) {
-    if (value is HumanResource) {
-      val newAssignment = mutator.addAssignment(value)
-      newAssignment.load = 100f
-      newAssignment.isCoordinator = _assignments.isEmpty()
-      newAssignment.roleForAssignment = value.role
-      _assignments.add(newAssignment)
-    }
-  }
-
-  fun delete(selectedRows: IntArray) {
-    val toDelete = selectedRows.filter { it < _assignments.size }.map { _assignments[it] }
-    toDelete.forEach { it.delete() }
-    _assignments.removeAll(toDelete)
-  }
-
-  fun commit() {
-    mutator.commit()
-  }
+/** An assignment as it will be once OK is pressed. [original] is the assignment it was made from, if any. */
+private class AssignmentDraft(
+  val original: ResourceAssignment?,
+  var resource: HumanResource,
+  var loadText: String,
+  var isCoordinator: Boolean,
+  var role: Role?
+) {
+  val load: Double? get() = loadText.trim().removeSuffix("%").trim().toDoubleOrNull()
 }
 
 /**
- * Row data class for the table.
+ * Row data class for the table. The last row, for adding an assignment, has no draft.
  */
-private class ResourceAssignmentRow(val assignment: ResourceAssignment?)
+private class ResourceAssignmentRow(val draft: AssignmentDraft?)
 
 /**
  * Custom table cell for resource selection with combo box.

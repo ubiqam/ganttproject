@@ -11,17 +11,31 @@ and tasks whose length follows from the amount of work and from the people assig
 ## Part-time resources
 
 * Each person has an **Availability %**: the share of a full-time person they work (10–100).
-* Each task has **Work (days)**: how many days one full-time person would need for it.
-* A task's **duration** is calculated: Duration = Work ÷ pace, rounded up to whole days, where the pace is the sum
-  of Availability % × load % ÷ 100 over the people assigned to the task (100 if nobody is assigned).
-  For example, 10 days of work for one person at 50% availability and 100% load takes 20 days.
+* Each task has **Work (days)**: how many days one full-time person would need for it. It is the only input:
+  a task's **duration** and end date are calculated, and can't be typed or dragged. A task is moved by its start
+  date (or by dragging its bar with Cmd on a Mac, Ctrl elsewhere).
+* The duration is counted day by day from the task's start: each working day adds the pace of the people on the
+  task who are not off that day, until the work is done. A person's pace is Availability % × load % ÷ 100; a task
+  with nobody assigned goes at one full-timer's pace (100). Without days off, Duration = Work ÷ pace, rounded up
+  to whole days: 10 days of work for one person at 50% availability and 100% load takes 20 days.
+* A person's **days off** count like weekends and holidays: a task gets longer when its people are off.
 * Availability and load must be between 10% and 100%.
-* Milestones, summary tasks and completed tasks keep their dates.
+* Progress makes no difference: a task can be changed at any progress, also when it is complete.
+* Milestones keep their dates; summary tasks take theirs from their subtasks.
+* A holiday calendar for **Israel** (2025–2035) can be chosen in the project's calendar settings: the official
+  rest days are holidays; eves, Chol HaMoed and memorial days are listed as working days.
+
+In the task and person properties, a value is kept when you leave its field (Tab or a click elsewhere); Enter
+keeps it and presses OK; Esc, Cancel and closing the window discard every change. Nothing changes until OK. If a
+value can't be used (a start before a predecessor ends, a load above 100%...), the window stays open and says
+what is wrong under the field.
 
 The values are kept in custom columns, so project files stay compatible with the official GanttProject. When
-GanttProject Ubiqam opens a file, it keeps every date as it is: it sets each task's work from its current
-duration, and it updates the work of tasks that were changed in the official app. When a file was changed this
-way, it asks you to save it.
+GanttProject Ubiqam opens a file made in the official app, it keeps the dates: it sets each task's work from its
+current duration and its people's days off. Only a task whose last days are days off of all its people ends
+earlier, on its last day of work, as a task can't end on a weekend. It also updates the work of tasks whose
+duration was changed in the official app. A file saved by a version before 3.4.3400.7 didn't count days off: its tasks that overlap
+their people's days off get longer. When a file was changed this way, it asks you to save it.
 
 ## Install
 

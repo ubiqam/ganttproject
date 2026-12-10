@@ -2,7 +2,8 @@
  * This code is provided under the terms of GPL version 3.
  * Please see LICENSE file for details
  * (C) Dmitry Barashev, GanttProject team, 2004-2008
- * Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): keeps the selected tasks, whose rows are highlighted.
+ * Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): keeps the selected tasks, whose rows are highlighted;
+ * the edges of a task whose length is calculated can't be dragged.
  */
 package net.sourceforge.ganttproject.chart;
 
@@ -24,6 +25,7 @@ import net.sourceforge.ganttproject.chart.item.TaskProgressChartItem;
 import net.sourceforge.ganttproject.chart.item.TaskRegularAreaChartItem;
 import net.sourceforge.ganttproject.gui.UIConfiguration;
 import net.sourceforge.ganttproject.gui.options.OptionsPageBuilder;
+import net.sourceforge.ganttproject.task.PartTimeScheduler;
 import net.sourceforge.ganttproject.task.Task;
 import net.sourceforge.ganttproject.task.TaskManager;
 
@@ -130,6 +132,21 @@ public class ChartModelImpl extends ChartModelBase {
     return null;
   }
 
+  /**
+   * GanttProject Ubiqam edition: the length of a task comes from its work, and the length of a summary task from
+   * its subtasks, so the edges of their bars can't be dragged. Such a task is moved as a whole (Ctrl or Cmd + drag).
+   */
+  private boolean isLengthCalculated(Task task) {
+    if (task == null) {
+      return false;
+    }
+    if (task.isSupertask()) {
+      return true;
+    }
+    PartTimeScheduler partTime = PartTimeScheduler.of(taskManager);
+    return partTime != null && partTime.isControlled(task);
+  }
+
   private ChartItem findTaskBoundaryItem(int x, int y) {
     ChartItem result = null;
     Canvas.Shape primitive = myTaskRendererImpl.getPrimitiveContainer().getPrimitive(x, y);
@@ -144,10 +161,11 @@ public class ChartModelImpl extends ChartModelBase {
       ITaskActivity<IdentifiableRow> activity = (ITaskActivity<IdentifiableRow>) primitive.getModelObject();
       if (activity != null) {
         Task owner = taskManager.getTask(activity.getOwner().getRowId());
-        if (activity.isFirst() && rect.getLeftX() - 2 <= x && rect.getLeftX() + 2 >= x) {
+        boolean isLengthCalculated = isLengthCalculated(owner);
+        if (!isLengthCalculated && activity.isFirst() && rect.getLeftX() - 2 <= x && rect.getLeftX() + 2 >= x) {
           result = new TaskBoundaryChartItem(owner, true);
         }
-        if (result == null && activity.isLast() && rect.getRightX() - 2 <= x
+        if (!isLengthCalculated && result == null && activity.isLast() && rect.getRightX() - 2 <= x
             && rect.getRightX() + 2 >= x) {
           result = new TaskBoundaryChartItem(owner, false);
         }

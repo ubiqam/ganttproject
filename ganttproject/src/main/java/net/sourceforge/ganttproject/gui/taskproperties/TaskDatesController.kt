@@ -1,5 +1,7 @@
 /*
 Copyright 2025 Dmitry Barashev,  BarD Software s.r.o
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): an end date set by the controller doesn't move the start;
+the delayed updates use the values the fields have when they run.
 
 This file is part of GanttProject, an open-source project management tool.
 
@@ -88,23 +90,30 @@ class TaskDatesController(private val task: Task, milestoneOption: ObservableBoo
     schedulingOptions.addWatcher { event -> onSchedulingOptionChange(event.newValue)}
     onSchedulingOptionChange(schedulingOptions.value)
 
+    // The updates below run a moment later; each uses the value the field has then, not the one it had when the
+    // update was queued: a value queued while typing ("05/01/2" on the way to "05/01/2027") came back later and
+    // replaced the newer one.
     startDateOption.addWatcher { event ->
       if (event.trigger != this@TaskDatesController) {
         coroutineScope.launch {
-          event.newValue?.let(::setStart)
+          startDateOption.value?.let(::setStart)
         }
       }
     }
     endDateOption.addWatcher { event ->
         coroutineScope.launch {
-          displayEndDateOption.value = event.newValue?.asDisplayValue()
-          event.newValue?.let(::setEnd)
+          displayEndDateOption.set(endDateOption.value?.asDisplayValue(), this@TaskDatesController)
+          // An end date set by this controller comes with its start and duration already. Calculating the start
+          // again here, later, from a duration changed in between (Work typed as "2", then "20") moved the start.
+          if (event.trigger != this@TaskDatesController) {
+            endDateOption.value?.let(::setEnd)
+          }
         }
     }
     displayEndDateOption.addWatcher { event ->
       if (event.trigger != this@TaskDatesController) {
         coroutineScope.launch {
-          event.newValue?.let(GanttCalendar::fromLocalDate)?.let {
+          displayEndDateOption.value?.let(GanttCalendar::fromLocalDate)?.let {
             it.plusOneDay().toLocalDate()?.let { realEndDate ->
               endDateOption.set(realEndDate, event.trigger)
             }

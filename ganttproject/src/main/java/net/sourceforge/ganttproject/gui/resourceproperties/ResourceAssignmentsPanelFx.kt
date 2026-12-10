@@ -1,6 +1,7 @@
 /*
 Copyright 2017-2026 Oleg Kushnikov, Dmitry Barashev, BarD Software s.r.o
-Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (load must be 10% to 100%).
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (load must be 10% to 100%);
+assignments applied on OK only, and checked.
 
 This file is part of GanttProject, an opensource project management tool.
 
@@ -19,7 +20,13 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 */
 package net.sourceforge.ganttproject.gui.resourceproperties
 
+import biz.ganttproject.app.DraftTextCell
 import biz.ganttproject.app.FXThread
+import biz.ganttproject.app.afterThisEvent
+import biz.ganttproject.app.errorCaption
+import biz.ganttproject.app.showError
+import javafx.scene.layout.Priority
+import javafx.scene.layout.VBox
 import biz.ganttproject.app.RootLocalizer
 import net.sourceforge.ganttproject.task.PartTimeText
 import net.sourceforge.ganttproject.task.PartTimeRule
@@ -30,14 +37,11 @@ import javafx.collections.ObservableList
 import javafx.geometry.Insets
 import javafx.geometry.Pos
 import javafx.scene.control.*
-import javafx.scene.control.cell.TextFieldTableCell
 import javafx.scene.layout.HBox
 import javafx.scene.layout.Region
 import javafx.util.Callback
-import javafx.util.converter.DefaultStringConverter
 import net.sourceforge.ganttproject.resource.HumanResource
 import net.sourceforge.ganttproject.task.ResourceAssignment
-import net.sourceforge.ganttproject.task.ResourceAssignmentMutator
 import net.sourceforge.ganttproject.task.Task
 import net.sourceforge.ganttproject.task.TaskManager
 import org.controlsfx.control.tableview2.TableColumn2
@@ -46,6 +50,9 @@ import org.controlsfx.control.tableview2.TableView2
 /**
  * UI component in a resource properties dialog: a table with tasks assigned to
  * a resource.
+ *
+ * GanttProject Ubiqam edition: the assignments are edited as drafts and applied only when OK is pressed; a load
+ * which is not valid or a task listed twice are shown under the table, and OK keeps the dialog open.
  */
 class ResourceAssignmentsPanelFx(
   private val person: HumanResource,
@@ -53,12 +60,19 @@ class ResourceAssignmentsPanelFx(
 ) {
   private val tableItems: ObservableList<ResourceAssignmentRow> = FXCollections.observableArrayList()
   private val tableView = TableView2<ResourceAssignmentRow>()
-  private val model = object : net.sourceforge.ganttproject.gui.TableView2TableActionsModel<ResourceAssignmentRow>(tableView) {
-    private val innerModel = ResourceAssignmentTableModelFx(person)
+  private val originals = person.assignments.toList()
+  private val drafts = originals.map {
+    PersonAssignmentDraft(it, it.task, PartTimeRule.formatNumber(it.load.toDouble()))
+  }.toMutableList()
+  private val errorCaption = errorCaption()
 
+  /** What is wrong with the assignments, one message per problem; empty if nothing. */
+  val errors: ObservableList<String> = FXCollections.observableArrayList()
+
+  private val model = object : net.sourceforge.ganttproject.gui.TableView2TableActionsModel<ResourceAssignmentRow>(tableView) {
     override fun delete(indices: IntArray) {
-      innerModel.delete(indices)
-      refreshTable()
+      indices.filter { it < drafts.size }.map { drafts[it] }.let { drafts.removeAll(it) }
+      onChanged()
     }
 
     override fun onAdd() {
@@ -71,24 +85,18 @@ class ResourceAssignmentsPanelFx(
     override fun refreshTable() {
       val currentSelection = tableView.selectionModel.selectedIndex
       tableItems.clear()
-      val assignments = innerModel.assignments
-      assignments.forEach { assignment ->
-        tableItems.add(ResourceAssignmentRow(assignment))
-      }
+      drafts.forEach { tableItems.add(ResourceAssignmentRow(it)) }
       // The last row is for adding new assignments
       tableItems.add(ResourceAssignmentRow(null))
       if (currentSelection != -1 && currentSelection < tableItems.size) {
         tableView.selectionModel.select(currentSelection)
       }
     }
+  }
 
-    fun commit() {
-      innerModel.commit()
-    }
-
-    fun setValueAt(value: Any?, row: Int, col: Int) {
-      innerModel.setValueAt(value, row, col)
-    }
+  private fun onChanged() {
+    validate()
+    afterThisEvent { model.refreshTable() }
   }
 
   private val tableAndActions =
@@ -109,51 +117,40 @@ class ResourceAssignmentsPanelFx(
 
       // ID column
       val idCol = TableColumn2<ResourceAssignmentRow, String>(i18n.formatText("id")).apply {
-        setCellValueFactory { SimpleStringProperty(it.value.assignment?.task?.taskID?.toString() ?: "") }
+        setCellValueFactory { SimpleStringProperty(it.value.draft?.task?.taskID?.toString() ?: "") }
         prefWidth = 50.0
         isEditable = false
       }
 
-      // Task name column with combo box editor
+      // Task name column with combo box editor; only the task of a new assignment can be chosen.
       val nameCol = TableColumn2<ResourceAssignmentRow, Task?>(i18n.formatText("taskname")).apply {
-        setCellValueFactory { SimpleObjectProperty(it.value.assignment?.task) }
+        setCellValueFactory { SimpleObjectProperty(it.value.draft?.task) }
         setCellFactory { TaskComboTableCell(taskManager) }
         setOnEditCommit { event ->
-          val row = event.rowValue
-          val newTask = event.newValue
-          if (row.assignment == null) {
-            if (newTask != null) {
-              model.setValueAt(newTask, tableItems.size - 1, 1)
-              model.refreshTable()
-            }
-          } else {
-            // In the original ResourceAssignmentsTableModel, Column.NAME is only editable for the new row.
-            // But if we want to allow changing task, we can do it here. 
-            // However, looking at original isCellEditable:
-            // if (row == myAssignments.size()) { return Column.NAME.equals(Column.values()[col]); }
-            // So for existing assignments, NAME is NOT editable.
+          val newTask = event.newValue ?: return@setOnEditCommit
+          if (event.rowValue?.draft == null) {
+            drafts.add(PersonAssignmentDraft(null, newTask, "100"))
+            onChanged()
           }
         }
         isEditable = true
         prefWidth = 300.0
       }
 
-      // Unit column
+      // Unit column. The text is kept when the user leaves the cell, and checked.
       val unitCol = TableColumn2<ResourceAssignmentRow, String>(i18n.formatText("unit")).apply {
-        setCellValueFactory { SimpleStringProperty(it.value.assignment?.load?.toString() ?: "") }
-        setCellFactory { TextFieldTableCell(DefaultStringConverter()) }
-        setOnEditCommit { event ->
-          try {
-            val load = event.newValue.toFloat()
-            // Part-time resources (Ubiqam edition): a load must be at least 10% and at most 100%.
-            if (PartTimeRule.isValidPercent(load.toDouble())) {
-              model.setValueAt(load, event.tablePosition.row, 2)
-            } else {
-              PartTimeText.warnInvalidPercent(i18n.formatText("unit"), event.newValue)
-            }
-          } catch (e: NumberFormatException) {
-          }
-          model.refreshTable()
+        setCellValueFactory { SimpleStringProperty(it.value.draft?.loadText ?: "") }
+        setCellFactory {
+          DraftTextCell<ResourceAssignmentRow>(
+            save = { row, text ->
+              row.draft?.takeIf { it in drafts }?.let {
+                it.loadText = text
+                onChanged()
+              }
+            },
+            isInvalid = { row -> row.draft?.let { !PartTimeRule.isValidPercent(it.load) } ?: false },
+            canEdit = { row -> row.draft != null }
+          )
         }
         isEditable = true
         prefWidth = 80.0
@@ -162,7 +159,9 @@ class ResourceAssignmentsPanelFx(
       columns.addAll(idCol, nameCol, unitCol)
     }
 
-    return tableAndActions.fxComponent.also {
+    val table = tableAndActions.fxComponent
+    VBox.setVgrow(table, Priority.ALWAYS)
+    return VBox(table, errorCaption).also {
       it.stylesheets.addAll(
         "/biz/ganttproject/task/TaskPropertiesDialog.css",
         "/biz/ganttproject/app/tables.css",
@@ -172,8 +171,39 @@ class ResourceAssignmentsPanelFx(
     }
   }
 
+  /** Checks the assignments; the problems are shown under the table and listed in [errors]. True if there are none. */
+  fun validate(): Boolean {
+    val messages = mutableListOf<String>()
+    drafts.forEach { draft ->
+      if (!PartTimeRule.isValidPercent(draft.load)) {
+        messages.add("${draft.task.name}: ${i18n.formatText("unit")} — ${PartTimeText.invalidPercent()}")
+      }
+    }
+    drafts.groupBy { it.task }.filter { it.value.size > 1 }.keys.forEach {
+      messages.add(PartTimeText.text("links.twice", "{0} is listed twice", it.name))
+    }
+    if (messages != errors) {
+      errors.setAll(messages)
+    }
+    errorCaption.showError(messages.joinToString("\n").ifEmpty { null })
+    return messages.isEmpty()
+  }
+
+  /** Applies the assignments. Called on OK. */
   fun commit() {
-    model.commit()
+    val kept = drafts.mapNotNull { it.original }.toSet()
+    originals.filter { it !in kept }.forEach { it.delete() }
+    drafts.forEach { draft ->
+      val load = (draft.load ?: 100.0).toFloat()
+      val original = draft.original
+      if (original != null) {
+        if (original.load != load) original.load = load
+      } else {
+        val mutator = draft.task.assignmentCollection.createMutator()
+        mutator.addAssignment(person).load = load
+        mutator.commit()
+      }
+    }
   }
 
   fun requestFocus() {
@@ -184,74 +214,15 @@ class ResourceAssignmentsPanelFx(
 // --------------------------------------------------------------------------------------------------------------------
 private val i18n = RootLocalizer
 
-/**
- * Table model for resource assignments (internal for ResourceAssignmentsPanelFx).
- */
-private class ResourceAssignmentTableModelFx(private val person: HumanResource) {
-  private val _assignments = person.assignments.toMutableList()
-  private val assignmentsToDelete = mutableListOf<ResourceAssignment>()
-  private val task2MutatorMap = mutableMapOf<Task, ResourceAssignmentMutator>()
-
-  val assignments: List<ResourceAssignment>
-    get() = _assignments.toList()
-
-  fun setValueAt(value: Any?, row: Int, col: Int) {
-    if (value == null) return
-    if (row >= _assignments.size) {
-      createAssignment(value)
-    } else {
-      updateAssignment(value, row, col)
-    }
-  }
-
-  private fun updateAssignment(value: Any?, row: Int, col: Int) {
-    val assignment = _assignments[row]
-    if (col == 2) { // UNIT
-      if (value is Float) {
-        assignment.load = value
-      }
-    }
-  }
-
-  private fun createAssignment(value: Any?) {
-    if (value is Task) {
-      val mutator = getMutator(value)
-      val ra = mutator.addAssignment(person)
-      ra.load = 100f
-      _assignments.add(ra)
-    }
-  }
-
-  private fun getMutator(task: Task): ResourceAssignmentMutator {
-    return task2MutatorMap.getOrPut(task) {
-      task.assignmentCollection.createMutator()
-    }
-  }
-
-  fun delete(selectedRows: IntArray) {
-    val toDelete = selectedRows.filter { it < _assignments.size }.map { _assignments[it] }
-    for (ra in toDelete) {
-      val mutator = getMutator(ra.task)
-      mutator.deleteAssignment(person)
-      assignmentsToDelete.add(ra)
-    }
-    _assignments.removeAll(toDelete)
-  }
-
-  fun commit() {
-    task2MutatorMap.values.forEach { it.commit() }
-    assignmentsToDelete.forEach { ra ->
-      if (!_assignments.contains(ra)) {
-        ra.delete()
-      }
-    }
-  }
+/** An assignment as it will be once OK is pressed. [original] is the assignment it was made from, if any. */
+private class PersonAssignmentDraft(val original: ResourceAssignment?, val task: Task, var loadText: String) {
+  val load: Double? get() = loadText.trim().removeSuffix("%").trim().toDoubleOrNull()
 }
 
 /**
- * Row data class for the table.
+ * Row data class for the table. The last row, for adding an assignment, has no draft.
  */
-private class ResourceAssignmentRow(val assignment: ResourceAssignment?)
+private class ResourceAssignmentRow(val draft: PersonAssignmentDraft?)
 
 /**
  * Custom table cell for task selection with combo box.
@@ -274,7 +245,7 @@ private class TaskComboTableCell(taskManager: TaskManager) : javafx.scene.contro
 
   override fun startEdit() {
     val row = tableView.items[index]
-    if (row.assignment != null) {
+    if (row.draft != null) {
       // Original logic: NAME is not editable for existing assignments
       return
     }

@@ -1,5 +1,6 @@
 /*
 Copyright 2020 BarD Software s.r.o
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): calendars of this edition replace upstream ones.
 
 This file is part of GanttProject, an opensource project management tool.
 
@@ -48,7 +49,11 @@ private fun loadCalendarFiles(): List<File> {
     it.listFiles {f: File -> f.extension == "calendar"}
   }?.toList() ?: emptyList()
 
-  return builtinCalendars + customCalendars
+  // GanttProject Ubiqam edition: a calendar of this edition replaces the upstream calendar of the same country,
+  // e.g. ubiqam_il.calendar replaces i18n_il.calendar.
+  val replaced = builtinCalendars.filter { it.name.startsWith("ubiqam_") }
+    .map { "i18n_" + it.name.removePrefix("ubiqam_") }.toSet()
+  return builtinCalendars.filter { it.name !in replaced } + customCalendars
 }
 
 /**

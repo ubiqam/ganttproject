@@ -1,6 +1,7 @@
 /*
 Copyright 2003-2024 Dmitry Barashev, BarD Software s.r.o.
-Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (availability must be 10% to 100%).
+Modified by Ubiqam in 2026 (GanttProject Ubiqam edition): part-time resources (availability must be 10% to 100%);
+values kept when the user leaves a cell, checked on OK, only changed values saved; some columns hidden.
 
 This file is part of GanttProject, an opensource project management tool.
 
@@ -20,7 +21,12 @@ along with GanttProject.  If not, see <http://www.gnu.org/licenses/>.
 package net.sourceforge.ganttproject.gui.taskproperties
 
 import biz.ganttproject.FXUtil
+import biz.ganttproject.app.DraftTextCell
 import biz.ganttproject.app.RootLocalizer
+import biz.ganttproject.app.afterThisEvent
+import biz.ganttproject.app.errorCaption
+import biz.ganttproject.app.showError
+import biz.ganttproject.customproperty.PropertyTypeEncoder
 import biz.ganttproject.core.table.ColumnList
 import biz.ganttproject.createButton
 import biz.ganttproject.customproperty.CustomColumnsException
@@ -69,16 +75,18 @@ import javax.swing.JComponent
 
 /**
  * This class implements a UI component for editing custom properties.
+ * Columns for which [isHidden] is true are not shown, and their values are left as they are.
  *
  * @author dbarashev (Dmitry Barashev)
  */
-class CustomColumnsPanel(
+class CustomColumnsPanel @JvmOverloads constructor(
   private val manager: CustomPropertyManager,
   private val myProjectDatabase: ProjectDatabase,
   private val myType: Type,
   private val myUndoManager: GPUndoManager,
   customPropertyHolder: CustomPropertyHolder,
-  tableHeaderFacade: ColumnList
+  tableHeaderFacade: ColumnList,
+  private val isHidden: (CustomPropertyDefinition) -> Boolean = { false }
 ) {
 
   enum class Type {
@@ -87,6 +95,14 @@ class CustomColumnsPanel(
 
   private val myHolder: CustomPropertyHolder = customPropertyHolder
   private val tableItems: ObservableList<TableViewRow> = FXCollections.observableArrayList()
+  // The values as they were when the dialog opened, and as typed since: only typed values are saved.
+  private val originalValues = mutableMapOf<CustomPropertyDefinition, String>()
+  private val typedValues = mutableMapOf<CustomPropertyDefinition, String>()
+  private val errorCaption = errorCaption()
+  private var table: TableView2<TableViewRow>? = null
+
+  /** What is wrong with the values, one message per problem; empty if nothing. */
+  val errors: ObservableList<String> = FXCollections.observableArrayList()
   private val customPropertyListener = object : CustomPropertyListener {
     override fun customPropertyChange(event: CustomPropertyEvent) {
       createTableRows()
@@ -118,11 +134,12 @@ class CustomColumnsPanel(
   private fun createTableRows() {
     tableItems.clear()
     tableItems.addAll(
-      manager.definitions.map { def ->
-        val currentValue = myHolder.customProperties.find { it.definition == def }?.valueAsString
+      manager.definitions.filter { !isHidden(it) }.map { def ->
+        val currentValue = myHolder.customProperties.find { it.definition == def }?.valueAsString ?: ""
+        originalValues.putIfAbsent(def, currentValue)
         TableViewRow(
           SimpleStringProperty(def.name),
-          SimpleStringProperty(currentValue ?: ""),
+          SimpleStringProperty(typedValues[def] ?: originalValues[def] ?: currentValue),
           SimpleBooleanProperty(def.calculationMethod != null),
           def
         )
@@ -153,7 +170,9 @@ class CustomColumnsPanel(
         it.styleClass.add("medskip")
       })
     }
+    this.bottom = errorCaption
     this.center = TableView2<TableViewRow>().also { table ->
+      this@CustomColumnsPanel.table = table
       table.placeholder = vbox {
         addClasses("placeholder")
         add(Pane(), Pos.CENTER, Priority.ALWAYS)
@@ -183,23 +202,27 @@ class CustomColumnsPanel(
             return param.value.value
           }
         }
-        it.cellFactory = createCellFactory {
-          (it.def.calculationMethod != null).let { !it to it }
+        // The text is kept when the user leaves the cell, and checked; a calculated value can't be edited.
+        it.cellFactory = Callback {
+          object : DraftTextCell<TableViewRow>(
+            save = { row, text ->
+              row.value.set(text)
+              typedValues[row.def] = text
+              validate()
+              afterThisEvent { table.refresh() }
+            },
+            isInvalid = { row -> errorOf(row.def, row.value.get()) != null },
+            canEdit = { row -> row.def.calculationMethod == null }
+          ) {
+            override fun updateItem(item: String?, empty: Boolean) {
+              super.updateItem(item, empty)
+              isDisable = tableRow?.item?.def?.calculationMethod != null
+            }
+          }
         }
 
         it.isResizable = true
         it.isEditable = true
-      }
-
-      valueColumn.onEditCommit = EventHandler { evt ->
-        val tableViewRow = evt.tableView.items.get(evt.tablePosition.row)
-        // Part-time resources (Ubiqam edition): availability must be at least 10% and at most 100%.
-        if (myType == Type.RESOURCE && !PartTimeScheduler.isAllowedResourceValue(tableViewRow.def, evt.newValue)) {
-          PartTimeText.warnInvalidPercent(tableViewRow.def.name, evt.newValue)
-          evt.tableView.refresh()
-        } else {
-          tableViewRow.value.set(evt.newValue)
-        }
       }
 
       table.columns.setAll(listOf(nameColumn, valueColumn))
@@ -238,11 +261,37 @@ class CustomColumnsPanel(
     }
   }
 
+  /** What is wrong with [text] as a value of the column [def], or null. */
+  private fun errorOf(def: CustomPropertyDefinition, text: String?): String? {
+    val value = text?.trim() ?: ""
+    // Part-time resources (Ubiqam edition): availability must be at least 10% and at most 100%.
+    if (myType == Type.RESOURCE && !PartTimeScheduler.isAllowedResourceValue(def, value)) {
+      return "${def.name}: ${PartTimeText.invalidPercent()}"
+    }
+    if (value.isEmpty() || def.propertyClass == CustomPropertyClass.TEXT) return null
+    val parsed = PropertyTypeEncoder.decodeTypeAndDefaultValue(def.typeAsString, value).defaultValue
+    return if (parsed == null) {
+      PartTimeText.text("customColumn.invalid", "{0}: not a valid value of type {1}", def.name,
+        getCustomPropertyClassDisplayName(def.propertyClass) ?: def.typeAsString)
+    } else null
+  }
+
+  /** Checks the typed values; the problems are shown under the table and listed in [errors]. True if none. */
+  fun validate(): Boolean {
+    val messages = tableItems.filter { it.def in typedValues }.mapNotNull { errorOf(it.def, it.value.get()) }
+    if (messages != errors) {
+      errors.setAll(messages)
+    }
+    errorCaption.showError(messages.joinToString("\n").ifEmpty { null })
+    return messages.isEmpty()
+  }
+
   fun save(mutator: (CustomPropertyHolder)->Unit) {
 //    CommonPanel.saveColumnWidths(myTable, ourColumnWidth)
     manager.removeListener(customPropertyListener)
+    // Only the values the user typed are saved: the others are left exactly as they are.
     tableItems.forEach {
-      if (it.def.calculationMethod == null) {
+      if (it.def.calculationMethod == null && it.def in typedValues && it.value.get() != originalValues[it.def]) {
         myHolder.addCustomProperty(it.def, it.value.get())
       }
     }
